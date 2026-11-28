@@ -12,6 +12,7 @@ plugins:
   state: {enabled: true}
   watch: {enabled: true}
   clean: {enabled: true}
+  cli: {enabled: true}
 
 # Compatibilidade: o `/harness` não encaminha mais tarefas de outros packs.
 # Ligue temporariamente para rollback.
@@ -109,6 +110,20 @@ hooks:
   tasks: ["code:skeleton"]
   log: runs/hooks.log
 
+# Comandos da CLI executados por `cli:run` (/harness-cli).
+cli:
+  timeout: 120              # segundos; padrão do cli:run
+  max_timeout: 600          # teto para `timeout` pedido no bloco
+  default_intent: write     # comando sem classificação (nunca vira read)
+  failure_data_status: []   # valores de dados["status"] tratados como falha
+  # Classificações locais; vencem as embutidas. Valores: read | write | destructive | denied,
+  # ou um mapa com default e read_when / destructive_when / denied_when
+  # (subcomando no primeiro argumento ou flag --x presente).
+  # /harness e /harness-* nunca rodam por cli:run, qualquer que seja a configuração.
+  commands: {}
+  #  /meu-comando: read
+  #  /meu-plugin: {default: write, destructive_when: ["--apagar"]}
+
 policy:
   auto_approve: [read]
   confirm: [write]
@@ -117,7 +132,9 @@ policy:
     - '(?i)\brm\s+-rf\s+/'
     - '(?i)Remove-Item\b.*-Recurse.*\b(C:\\|\\\\)'
     - '(?i)\bgit\s+push\b.*--force'
-  # Blocos colados do chat não executam estas tarefas (padrão abaixo).
+  # Blocos colados do chat não executam estas tarefas (padrão abaixo). Quando a chave
+  # existe (inclusive vazia), ela substitui também a lista padrão de cada pack
+  # (ex.: /harness-exec nega shell:run, py:run, docker:exec e git:run).
   # llm_denied_tasks: [shell:run, py:run, docker:exec]
   # llm_allowed_tasks: [code:read, code:search]   # se definido, só estas
   redact:

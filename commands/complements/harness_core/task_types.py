@@ -46,7 +46,8 @@ class TaskSpec:
     required: list[str]
     optional: list[str]
     handler: Callable[[TaskContext, dict], TaskResult]
-    intent_fn: Callable[[dict], str] | None = None
+    # ``fn(params)`` ou ``fn(params, config)``: devolve o intent efetivo do bloco.
+    intent_fn: Callable[..., str] | None = None
     # Mostra o que será gravado antes da confirmação y/N (tarefas de escrita).
     preview_fn: Callable[[TaskContext, dict], str | None] | None = None
     # Pack dono da tarefa. "core" fica disponível em todos os comandos.

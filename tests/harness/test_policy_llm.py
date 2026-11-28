@@ -44,3 +44,39 @@ def test_custom_denied_list_replaces_default():
 
     assert llm_task_denied(policy, "patch:apply")
     assert llm_task_denied(policy, "shell:run") is None
+
+
+def test_pack_denied_uses_manifest_default_without_policy_key():
+    from types import SimpleNamespace
+
+    from commands.complements.harness_core.policy import llm_pack_denied
+
+    manifest = SimpleNamespace(DEFAULT_LLM_DENIED=["shell:run", "git:run"])
+
+    assert llm_pack_denied({}, manifest, "shell:run")
+    assert llm_pack_denied({}, manifest, "git:run")
+    assert not llm_pack_denied({}, manifest, "logs:tail")
+
+
+def test_pack_denied_policy_key_replaces_manifest_default():
+    from types import SimpleNamespace
+
+    from commands.complements.harness_core.policy import llm_pack_denied
+
+    manifest = SimpleNamespace(DEFAULT_LLM_DENIED=["shell:run", "git:run"])
+
+    assert not llm_pack_denied({"llm_denied_tasks": []}, manifest, "shell:run")
+    assert llm_pack_denied({"llm_denied_tasks": ["git:run"]}, manifest, "git:run")
+    assert not llm_pack_denied({"llm_denied_tasks": ["git:run"]}, manifest, "shell:run")
+
+
+def test_pack_denied_allowed_list_defers_to_policy():
+    from types import SimpleNamespace
+
+    from commands.complements.harness_core.policy import llm_pack_denied
+
+    manifest = SimpleNamespace(DEFAULT_LLM_DENIED=["shell:run"])
+    policy = {"llm_allowed_tasks": ["shell:run"], "llm_denied_tasks": ["shell:run"]}
+
+    assert not llm_pack_denied(policy, manifest, "shell:run")
+    assert llm_task_denied(policy, "shell:run") is None

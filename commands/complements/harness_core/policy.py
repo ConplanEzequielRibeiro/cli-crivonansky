@@ -1,5 +1,6 @@
 """Política de aprovação e bloqueio de comandos perigosos."""
 
+import inspect
 import json
 import re
 
@@ -35,6 +36,40 @@ def llm_task_denied(policy: dict, task: str) -> str | None:
     return None
 
 
+def llm_pack_denied(policy: dict, manifest, task: str) -> bool:
+    """``task`` é negada a blocos do LLM pela lista efetiva do pack?
+
+    A lista efetiva é ``policy.llm_denied_tasks`` quando a chave existe no
+    ``harness.yaml`` (inclusive vazia); sem ela vale ``DEFAULT_LLM_DENIED`` do
+    manifesto. ``policy.llm_allowed_tasks``, quando definido, vence as duas e é
+    avaliado por ``llm_task_denied``.
+    """
+    if policy.get("llm_allowed_tasks") is not None:
+        return False
+    denied = policy.get("llm_denied_tasks")
+    if denied is None:
+        denied = getattr(manifest, "DEFAULT_LLM_DENIED", ()) or ()
+    return task in {str(item) for item in denied}
+
+
+def _call_intent_fn(fn, params: dict, config: dict) -> str:
+    """Chama ``intent_fn`` com ``(params)`` ou, se aceitar dois parâmetros, ``(params, config)``.
+
+    Permite que a classificação de uma tarefa dependa do ``harness.yaml`` sem
+    mudar as funções existentes (``git:run``, ``docker:exec``, ``clean:*``).
+    """
+    try:
+        positional = [
+            p
+            for p in inspect.signature(fn).parameters.values()
+            if p.kind in (p.POSITIONAL_ONLY, p.POSITIONAL_OR_KEYWORD)
+        ]
+        takes_config = len(positional) >= 2
+    except (TypeError, ValueError):
+        takes_config = False
+    return fn(params, config) if takes_config else fn(params)
+
+
 def check_policy(
     block,
     spec,
@@ -68,7 +103,7 @@ def check_policy(
 
     intent = spec.intent
     if spec.intent_fn is not None:
-        intent = spec.intent_fn(block.params)
+        intent = _call_intent_fn(spec.intent_fn, block.params, config)
     # O bloco pode elevar para escrita, mas nunca rebaixar.
     if block.intent == "write":
         intent = "write"

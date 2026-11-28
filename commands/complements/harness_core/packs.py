@@ -18,6 +18,7 @@ KNOWN_PACKS = (
     "harness_state",
     "harness_watch",
     "harness_clean",
+    "harness_cli",
 )
 
 _CACHE: dict[str, str] | None = None

@@ -4,6 +4,7 @@ import yaml
 
 from commands.complements.harness_core import cli
 from commands.harness_clean import HarnessCleanCommand
+from commands.harness_cli import HarnessCliCommand
 from commands.harness_exec import HarnessExecCommand
 from commands.harness_patch import HarnessPatchCommand
 from commands.harness_state import HarnessStateCommand
@@ -19,6 +20,7 @@ def test_commands_have_pack_and_name():
         HarnessStateCommand: ("harness-state", "harness_state"),
         HarnessWatchCommand: ("harness-watch", "harness_watch"),
         HarnessCleanCommand: ("harness-clean", "harness_clean"),
+        HarnessCliCommand: ("harness-cli", "harness_cli"),
     }
     for cls, (name, pack) in expected.items():
         assert cls.name == name

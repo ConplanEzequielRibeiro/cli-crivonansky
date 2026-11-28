@@ -9,7 +9,7 @@ from .config import get_output, get_workspace, load_config
 from .contract import ContractError, extract_blocks, new_id, parse_block
 from . import redact
 from .formatter import format_result, mask_secrets
-from .policy import check_policy
+from .policy import check_policy, llm_pack_denied
 from .runs import RunStore
 from .sinks import emit
 from .task_types import TaskContext
@@ -145,9 +145,9 @@ class HarnessEngine:
         if origin == "llm" and self.pack:
             from .packs import manifests
 
-            allowed = set((self.config.get("policy") or {}).get("llm_allowed_tasks") or [])
-            denied = set(getattr(manifests()[self.pack], "DEFAULT_LLM_DENIED", ()) or ())
-            if block.task in denied and block.task not in allowed:
+            if llm_pack_denied(
+                self.config.get("policy") or {}, manifests()[self.pack], block.task
+            ):
                 return self._finish(
                     block.id,
                     block.task,

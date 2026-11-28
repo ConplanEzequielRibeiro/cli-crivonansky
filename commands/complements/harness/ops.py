@@ -102,6 +102,16 @@ def _add_tools_info(info: dict, config_path_arg: str | None = None) -> None:
         pass
 
     try:
+        from commands.complements.harness_cli.classify import cli_settings
+
+        cli = cli_settings(config)
+        info["cli_timeout"] = f"{cli['timeout']:g}s (máx. {cli['max_timeout']:g}s)"
+        info["cli_default_intent"] = cli["default_intent"]
+        info["cli_local_commands"] = cli["local_commands"]
+    except Exception:  # noqa: BLE001 - informativo
+        pass
+
+    try:
         from types import SimpleNamespace
 
         from commands.complements.harness import graphdb
