@@ -93,6 +93,7 @@ Opções: `--host` (default `127.0.0.1`), `--port` (default `8000`), `--reload` 
 | `/docker-container-run` | Executa um comando dentro de um container Docker Linux |
 | `/run` | Task runner (gulp.js-style). Subcomandos: `run <task>`, `--tasks`, `watch <task>`, `init` |
 | `/harness` | Harness de desenvolvimento assistido (plugin autocontido). Subcomandos: `install`, `start`, `stop`, `prepare`, `preprocess`, `run`, `exec`, `tasks`, `env:check` |
+| `/harness-cli` | Executa comandos da CLI por bloco `crivonansky` (`cli:run`), com classificação, confirmação e redact. Subcomandos: `run`, `list`, `exec`, `tasks` |
 
 ### Ambientes Docker (`/environment`)
 
@@ -180,6 +181,22 @@ não vale para blocos vindos de resposta do LLM. Toda execução grava
 `commands/complements/harness/workspace/runs/<id>/` e gera um bloco
 `crivonansky-result`. A referência completa (flags, status e artefatos) e o passo a passo
 para apontar o harness para um projeto real estão em
+`commands/complements/harness/README.md`.
+
+### Comandos da CLI pelo harness (`/harness-cli`)
+
+O `/harness-cli` executa qualquer comando da CLI a partir de um bloco `crivonansky`, com o
+mesmo pipeline das tarefas (política, confirmação `y/N`, redact, truncamento e
+`crivonansky-result`):
+
+```text
+/harness-cli list                                   # comandos e classificação de cada um
+/harness-cli run cli:run --command "/environment list"
+```
+
+Cada comando é `read`, `write`, `destructive` ou `denied`; comandos destrutivos exigem
+`allow_destructive: true` no bloco, e `/harness*` nunca roda por aqui. A classificação
+local fica em `cli.commands` no `harness.yaml`. Detalhes em
 `commands/complements/harness/README.md`.
 
 ### Comandos utilitários

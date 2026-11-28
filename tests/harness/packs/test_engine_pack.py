@@ -63,3 +63,71 @@ def test_user_can_run_pack_task(tmp_path):
     )
 
     assert status == "success"
+
+
+def _llm_engine(tmp_path, policy):
+    config = _config(tmp_path)
+    config["policy"] = policy
+    return HarnessEngine(config=config, interactive=True, dry_run=True, pack="harness_exec")
+
+
+def _with_confirm(answer, calls):
+    from commands.complements.harness_core import engine as engine_module
+
+    def handler(task, params, preview):
+        calls.append(task)
+        return answer
+
+    engine_module.set_confirm_handler(handler)
+    return engine_module
+
+
+def test_empty_llm_denied_tasks_releases_pack_default(tmp_path):
+    calls = []
+    engine_module = _with_confirm(True, calls)
+    try:
+        engine = _llm_engine(tmp_path, {"llm_denied_tasks": []})
+        _text, status = engine.handle_block(_block("shell:run", "command: echo x"))
+    finally:
+        engine_module.set_confirm_handler(None)
+
+    assert status == "success"
+    assert calls == ["shell:run"]
+
+
+def test_llm_denied_tasks_replaces_pack_default(tmp_path):
+    calls = []
+    engine_module = _with_confirm(True, calls)
+    try:
+        engine = _llm_engine(tmp_path, {"llm_denied_tasks": ["git:run"]})
+        _text, denied = engine.handle_block(_block("git:run", "args: status"))
+        _text, released = engine.handle_block(_block("shell:run", "command: echo x"))
+    finally:
+        engine_module.set_confirm_handler(None)
+
+    assert denied == "denied"
+    assert released == "success"
+    assert calls == ["shell:run"]
+
+
+def test_released_task_still_asks_for_confirmation(tmp_path):
+    calls = []
+    engine_module = _with_confirm(False, calls)
+    try:
+        engine = _llm_engine(tmp_path, {"llm_denied_tasks": []})
+        _text, status = engine.handle_block(_block("shell:run", "command: echo x"))
+    finally:
+        engine_module.set_confirm_handler(None)
+
+    assert status == "denied"
+    assert calls == ["shell:run"]
+
+
+def test_llm_allowed_tasks_still_wins_in_pack(tmp_path):
+    engine = _llm_engine(
+        tmp_path, {"llm_allowed_tasks": ["logs:tail"], "llm_denied_tasks": []}
+    )
+
+    _text, status = engine.handle_block(_block("shell:run", "command: echo x"))
+
+    assert status == "denied"

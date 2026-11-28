@@ -2,7 +2,8 @@
 
 Este teste é o contrato do desmembramento: nenhuma tarefa pode sumir, mudar de
 assinatura ou de dono sem uma atualização explícita. A R0.2 removeu as três tarefas
-`notes:*` e a R0.3 removeu `kb:export`, deixando 33 tarefas.
+`notes:*` e a R0.3 removeu `kb:export`, deixando 39 tarefas; o pack `harness_cli`
+somou `cli:run` e `cli:list` (41).
 """
 
 import hashlib
@@ -25,6 +26,8 @@ EXPECTED = {
     "audit:verify": ("read", [], ["ledger", "fail_on_leftovers", "json"]),
     "clean:artifacts": ("write", [], ["scope", "dry_run"]),
     "clean:runs": ("write", [], ["days", "keep", "dry_run"]),
+    "cli:list": ("read", [], ["filter"]),
+    "cli:run": ("write", ["command"], ["timeout", "allow_destructive"]),
     "code:brief": (
         "read",
         [],
@@ -81,6 +84,8 @@ OWNER = {
     "audit:verify": "harness",
     "clean:artifacts": "harness_clean",
     "clean:runs": "harness_clean",
+    "cli:list": "harness_cli",
+    "cli:run": "harness_cli",
     "code:brief": "harness",
     "code:outline": "harness",
     "code:read": "harness",
@@ -126,12 +131,13 @@ PACKS = {
     "harness_state",
     "harness_watch",
     "harness_clean",
+    "harness_cli",
     "core",
 }
 
 # Hash de EXPECTED (nome -> [intent, required, optional]). Qualquer mudança de
 # assinatura exige atualizar este valor de forma explícita.
-CONTRACT_SHA256 = "48e555576a3c6e422fe285e2db318a202ad4159d1c3ee5172ef956a55924389f"
+CONTRACT_SHA256 = "1b48e88a3ec8b87b183f95e8fec3ed7183839e7e4741f3752545b534e6a6ed85"
 
 
 def _catalog():
@@ -139,7 +145,7 @@ def _catalog():
 
 
 def test_inventory_count():
-    assert len(_catalog()) == 39
+    assert len(_catalog()) == 41
 
 
 def test_inventory_matches_frozen_names():
@@ -171,6 +177,7 @@ def test_target_pack_distribution():
         "harness_state": 3,
         "harness_watch": 2,
         "harness_clean": 2,
+        "harness_cli": 2,
         "core": 2,
     }
 
@@ -189,6 +196,7 @@ def test_owner_of_representative_tasks():
     assert packs.owner_of("env:check") == "core"
     assert packs.owner_of("code:search") == "harness"
     assert packs.owner_of("patch:apply") == "harness_patch"
+    assert packs.owner_of("cli:run") == "harness_cli"
     assert packs.owner_of("inexistente") is None
 
 

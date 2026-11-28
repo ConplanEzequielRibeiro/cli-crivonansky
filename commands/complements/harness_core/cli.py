@@ -31,6 +31,16 @@ def _forward_enabled(config_path: str | None) -> bool:
     return (config.get("compat") or {}).get("forward_legacy", False) is not False
 
 
+def _safe_config(config_path: str | None) -> dict | None:
+    """Config para enriquecer o prompt do pack; sem harness.yaml, segue sem ela."""
+    try:
+        from .config import load_config
+
+        return load_config(config_path)
+    except Exception:  # noqa: BLE001 - o prompt do pack funciona sem harness.yaml
+        return None
+
+
 def _engine(pack, config_path=None, yes=False, dry_run=False, no_clipboard=False):
     from .engine import HarnessEngine
 
@@ -224,7 +234,7 @@ def execute(pack: str, argv: list[str]) -> tuple[bool, dict]:
             return _single(pack, config_path, "prompt", {}, no_clipboard=no_clipboard)
         from .prompting import render
 
-        text = render(pack)
+        text = render(pack, _safe_config(config_path))
         if not no_clipboard:
             try:
                 import pyperclip

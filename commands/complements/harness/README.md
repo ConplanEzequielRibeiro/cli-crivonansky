@@ -304,6 +304,8 @@ workspace/knowledge/
 | `clean:artifacts` | write | Remove artefatos regeráveis (`knowledge/*`, exceto notas legadas) |
 | `clean:runs` | write | Remove execuções antigas de `runs/` e compacta o `runs.jsonl` |
 | `test:run` / `verify` / `lint` | read | Pipelines do `harness.yaml` |
+| `cli:run` | write | Executa um comando da CLI (`/help`, `/environment list`...) com classificação, confirmação e redact; ver "Comandos da CLI" |
+| `cli:list` | read | Lista os comandos da CLI e a classificação de cada um |
 | `prompt` | read | Prompt do LLM com o catálogo vivo (tarefas/parâmetros/negações atuais), no bloco result copiado para o clipboard |
 
 ## Donos das tarefas (packs)
@@ -321,11 +323,16 @@ o dono sem importar handlers.
 | `harness_state` | `/harness-state` | `state:save`, `state:load`, `state:list` |
 | `harness_watch` | `/harness-watch` | `watch:clip`, `watch:downloads` |
 | `harness_clean` | `/harness-clean` | `clean:artifacts`, `clean:runs` |
+| `harness_cli` | `/harness-cli` | `cli:run`, `cli:list` |
 | `core` | todos | `env:check`, `prompt` |
 
 Tarefas `write` pedem confirmação. Blocos vindos do LLM nunca aceitam `--yes` e **não
 executam** `shell:run`, `py:run` e `docker:exec` (só o usuário, pela linha de comando;
-configurável em `policy.llm_denied_tasks` / `policy.llm_allowed_tasks`). Na TUI a
+configurável em `policy.llm_denied_tasks` / `policy.llm_allowed_tasks`). Cada pack
+também declara os próprios padrões (`DEFAULT_LLM_DENIED`; o `/harness-exec` nega ainda
+`git:run`): quando `policy.llm_denied_tasks` existe no `harness.yaml`, inclusive vazia,
+ela **substitui** a lista do pack; `llm_allowed_tasks`, se definida, vence as duas. As
+tarefas liberadas continuam pedindo confirmação. Na TUI a
 confirmação abre um modal (`y`/`n`) com a prévia da tarefa; no terminal continua `y/N`.
 
 ## Esqueleto em níveis
@@ -570,6 +577,88 @@ Variáveis aceitas: `CRIVONANSKY_PYTHON`, `CRIVONANSKY_CLI`, `CRIVONANSKY_CWD`,
   (`--include_existing` para os antigos), pergunta sempre, nunca apaga o arquivo e lembra
   o que já viu em `runs/watch-downloads.json`. Fichas `.md` não são mais reconhecidas.
 
+## Comandos da CLI (`cli:run`)
+
+O pack `harness_cli` (`/harness-cli`) executa comandos da CLI do Crivonansky por bloco,
+pelo mesmo pipeline das demais tarefas: política, confirmação `y/N`, redact, truncamento,
+registro em `runs/` e `crivonansky-result`.
+
+```text
+/harness-cli run cli:run --command "/help"
+/harness-cli run cli:run --command "/db-tools --install dump.sql" --allow_destructive true
+/harness-cli list [--filter TEXTO]
+```
+
+```crivonansky
+harness: 1
+task: cli:run
+params: { command: '/environment list' }
+```
+
+A linha vai inteira em `command`, com a barra inicial. Ela é interpretada pelo mesmo
+parser da TUI e executada por um executor novo a cada chamada.
+
+### Classificação
+
+| Classe | Comportamento |
+|---|---|
+| `read` | roda sem confirmação |
+| `write` | pede `y/N` (o `--yes` vale só para o usuário digitando) |
+| `destructive` | exige `allow_destructive: true` no bloco **e** `y/N` |
+| `denied` | recusado, com o motivo |
+
+O primeiro critério que casar vence:
+
+1. **bloqueio fixo**: `/harness`, `/harness-*` e `/container-terminal` nunca rodam por
+   `cli:run`, qualquer que seja a origem ou a configuração (a tarefa não é uma porta
+   para contornar `policy.llm_denied_tasks`);
+2. `cli.commands` do `harness.yaml`;
+3. padrões embutidos, só para comandos versionados (`/help`, `/metrics-report`,
+   `/convert-site`, `/environment`, `/db-tools`, `/run`, `/run-git-cmd`,
+   `/docker-container-run`, `/generate-plugin`; `/site-capture`, `/load-app`, `/task` e
+   `/send-capoeira-host` ficam `denied`);
+4. `cli.default_intent` (padrão `write`: comando sem classificação nunca é leitura).
+
+```yaml
+cli:
+  commands:
+    /meu-comando: read
+    /meu-plugin:
+      default: write
+      read_when: [list]            # subcomando no 1º argumento ou flag --x presente
+      destructive_when: ["--apagar"]
+      denied_when: [watch]
+      reason: "texto exibido na recusa"
+    /site-capture: write           # libera um comando negado por padrão
+```
+
+Precedência das regras por argumento: `denied_when` → `destructive_when` → `read_when` →
+`default`. Um bloco pode elevar a classificação (`intent: write`), nunca rebaixá-la.
+Classes inválidas viram `write`.
+
+### Resultado
+
+- `status`: `success`/`failure` conforme o `(sucesso, dados)` do comando; `error` para
+  comando inexistente ou linha inválida; `denied` para recusas; `timeout` (exit 124).
+- `details`: a saída sem marcação Rich, seguida de `dados:` em JSON. Um
+  `crivonansky-result` impresso pelo próprio comando (ex.: `/help`) é desembrulhado, e
+  cercas ``` na saída são trocadas por `'''` para não fechar o bloco do resultado.
+- `artifacts`: arquivos existentes apontados por `file`, `path`, `output` ou `zip` em `dados`.
+- `cli.failure_data_status` faz um `dados["status"]` listado (ex.: `incompativel`) virar
+  `failure`, o que interrompe o restante do lote.
+
+### Limitações
+
+- **Timeout não interrompe o comando.** A thread continua até terminar e o resultado
+  volta como `timeout`. Como os comandos usam `print()`, uma execução abandonada pode
+  deixar o stdout redirecionado até concluir; em timeout recorrente, reinicie a CLI.
+- **Sem `cwd`.** O comando roda no diretório atual da CLI.
+- **`exec` por pack.** `/harness-cli exec` executa só as tarefas do pack e as de `core`.
+  Para misturar `cli:run` com outras tarefas num mesmo bloco, use `watch:clip`, que roteia
+  qualquer pack.
+- Comandos que abrem janelas ou esperam entrada (`/task`, `/load-app`, `/site-capture`,
+  `/container-terminal`) não devem ser liberados: travam o worker da TUI.
+
 ## Privacidade (`policy.redact`)
 
 Antes de ir para o clipboard/stdout (`exec`, `ask`, `context:pack`), o harness mascara
@@ -651,7 +740,12 @@ Campos relevantes:
 | `state.path` | `state:*` | Pasta do estado (padrão: `workspace/state/`); estados antigos são migrados uma vez |
 | `watch.downloads_path` / `watch.patch_branch` | `watch:downloads` | Pasta monitorada (padrão: Downloads do usuário) e branch usada nos patches |
 | `policy.redact.*` | todas as saídas | `enabled`, `patterns`, `columns`, `secrets`, `apply_to`, `keep_raw_log` |
-| `policy.llm_denied_tasks` / `llm_allowed_tasks` | blocos do LLM | Padrão nega `shell:run`, `py:run`, `docker:exec` |
+| `policy.llm_denied_tasks` / `llm_allowed_tasks` | blocos do LLM | Padrão nega `shell:run`, `py:run`, `docker:exec` (e `git:run` no `/harness-exec`); `llm_denied_tasks`, quando definida (mesmo `[]`), substitui a lista do pack |
+| `plugins.cli.enabled` | `/harness-cli` | Liga/desliga o pack de comandos da CLI (padrão: ligado) |
+| `cli.timeout` / `max_timeout` | `cli:run` | Prazo padrão (120 s) e teto (600 s) em segundos |
+| `cli.default_intent` | `cli:run` | Intent de comando sem classificação: `write` (padrão), `destructive` ou `denied`; `read` é ignorado |
+| `cli.failure_data_status` | `cli:run` | Valores de `dados["status"]` tratados como falha (ex.: `[incompativel]`) |
+| `cli.commands` | `cli:run`, `cli:list` | Classificação local dos comandos (vence a embutida); ver "Comandos da CLI" |
 | `patch.protected_branches` / `allow_dirty` | `patch:apply` | Branches que exigem `branch`; aceitar árvore suja |
 | `legacy.app_container` | `docker:exec`, `logs:tail`, pipelines | Contêiner da aplicação |
 | `legacy.db_container` | `db:snapshot` live, `db:query` | Contêiner MySQL |

@@ -41,6 +41,7 @@
 | `/harness-state` | `commands/harness_state.py` | Harness · estado (`state:save/load/list`) em `workspace/state` |
 | `/harness-watch` | `commands/harness_watch.py` | Harness · monitores (`watch:clip`, `watch:downloads`) |
 | `/harness-clean` | `commands/harness_clean.py` | Harness · limpeza (`clean:artifacts`, `clean:runs`) |
+| `/harness-cli` | `commands/harness_cli.py` | Harness · CLI (`cli:run`, `cli:list`): runs CLI commands through the harness pipeline (policy, y/N, redact). Pack in `commands/complements/harness_cli/` (`classify.py`, `tasks/cli.py`) |
 
 ## Harness plugin (`/harness`)
 
@@ -134,6 +135,16 @@ Notes:
   `policy.llm_denied_tasks` blocks `shell:run`/`py:run`/`docker:exec`/`watch:*` from LLM
   blocks. `patch:apply` preserves encoding/CRLF/BOM and refuses protected branches.
 - `watch:clip`/`watch:downloads` are long-running loops (TUI worker).
+- `cli:run` (pack `harness_cli`) runs a CLI command line through a fresh `build_executor()`.
+  Commands are classified `read|write|destructive|denied` by `harness_cli/classify.py`
+  (fixed block, then `cli.commands` in `harness.yaml`, then built-ins, then
+  `cli.default_intent`). **Rule: `/harness` and `/harness-*` never run through `cli:run`**
+  (fixed block, not configurable), otherwise it would bypass `policy.llm_denied_tasks`.
+  Unknown commands are `write`; `destructive` also needs `allow_destructive: true`.
+  Private commands are classified only in `harness.yaml`, never in code. A task's
+  `intent_fn` may take `(params, config)`.
+- `policy.llm_denied_tasks`, when present in `harness.yaml` (even empty), replaces each
+  pack's `DEFAULT_LLM_DENIED`; `llm_allowed_tasks` still wins over both.
 - `clean:artifacts`/`clean:runs` remove regenerable artifacts and old runs; they never
   touch `knowledge/notes` legado, `state/` or `harness.yaml`, and honor `--param dry_run=true`.
 - `commands/harness.py` must remain importable **without** PyYAML/sqlglot so that
