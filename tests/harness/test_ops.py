@@ -183,7 +183,9 @@ def test_config_info_includes_profile_and_skeleton(tmp_path, monkeypatch):
         "  stack: java-oracle\n"
         f"  repo_path: {(tmp_path / 'repo').as_posix()}\n"
         "tools:\n"
-        "  python: python\n",
+        "  python: python\n"
+        "policy:\n"
+        "  llm_denied_tasks: [shell:run]\n",
         encoding="utf-8",
     )
     skeleton = workspace / "knowledge" / "skeleton"
@@ -203,6 +205,9 @@ def test_config_info_includes_profile_and_skeleton(tmp_path, monkeypatch):
     assert ".java" in info["extensions"]
     assert info["skeleton"] == "3 arquivo(s), 7 símbolo(s)"
     assert info["skeleton_stack"] == "java-oracle"
+    assert "substitui" in info["llm_denied_source"]
+    assert "git:run (harness_exec)" in info["llm_denied_released"]
+    assert "watch:clip (harness_watch)" in info["llm_denied_released"]
 
 
 def _stub_start(monkeypatch, rag_result=None):

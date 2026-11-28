@@ -113,6 +113,21 @@ def test_env_check_warns_when_profile_finds_no_files(tmp_path, monkeypatch):
     assert "AVISO: nenhum arquivo" in result.details
 
 
+def test_llm_policy_lines_show_replacement_and_released():
+    lines = env._llm_policy_lines({"policy": {"llm_denied_tasks": ["shell:run"]}})
+
+    text = "\n".join(lines)
+
+    assert "substitui o padrao" in text
+    assert "harness_exec" in text
+    assert "git:run" in text
+    assert "LIBERADAS" in text
+
+
+def test_llm_policy_lines_are_empty_without_policy_key():
+    assert env._llm_policy_lines({"policy": {}}) == []
+
+
 def test_env_check_reports_unknown_stack(tmp_path, monkeypatch):
     repo = tmp_path / "repo"
     repo.mkdir()

@@ -332,7 +332,10 @@ configurável em `policy.llm_denied_tasks` / `policy.llm_allowed_tasks`). Cada p
 também declara os próprios padrões (`DEFAULT_LLM_DENIED`; o `/harness-exec` nega ainda
 `git:run`): quando `policy.llm_denied_tasks` existe no `harness.yaml`, inclusive vazia,
 ela **substitui** a lista do pack; `llm_allowed_tasks`, se definida, vence as duas. As
-tarefas liberadas continuam pedindo confirmação. Na TUI a
+tarefas liberadas continuam pedindo confirmação. `env:check` e `/harness config` mostram
+a lista efetiva por pack e as tarefas que a configuração deixou de negar (ex.:
+`llm_denied_tasks: [shell:run]` libera `py:run`, `docker:exec`, `git:run` e `watch:*`);
+para manter os padrões, remova a chave. Na TUI a
 confirmação abre um modal (`y`/`n`) com a prévia da tarefa; no terminal continua `y/N`.
 
 ## Esqueleto em níveis

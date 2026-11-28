@@ -70,6 +70,52 @@ def test_pack_denied_policy_key_replaces_manifest_default():
     assert not llm_pack_denied({"llm_denied_tasks": ["git:run"]}, manifest, "shell:run")
 
 
+def test_effective_denied_reports_source_and_released_tasks():
+    from types import SimpleNamespace
+
+    from commands.complements.harness_core.policy import (
+        effective_llm_denied,
+        released_llm_tasks,
+    )
+
+    manifest = SimpleNamespace(DEFAULT_LLM_DENIED=["shell:run", "git:run", "watch:clip"])
+    policy = {"llm_denied_tasks": ["shell:run"]}
+
+    denied, source = effective_llm_denied(policy, manifest)
+
+    assert denied == ["shell:run"]
+    assert "substitui" in source
+    assert released_llm_tasks(policy, manifest) == ["git:run", "watch:clip"]
+
+
+def test_effective_denied_uses_manifest_default_without_key():
+    from types import SimpleNamespace
+
+    from commands.complements.harness_core.policy import (
+        effective_llm_denied,
+        released_llm_tasks,
+    )
+
+    manifest = SimpleNamespace(DEFAULT_LLM_DENIED=["shell:run", "git:run"])
+
+    denied, source = effective_llm_denied({}, manifest)
+
+    assert denied == ["shell:run", "git:run"]
+    assert source == "padrao do pack"
+    assert released_llm_tasks({}, manifest) == []
+
+
+def test_released_is_empty_with_allowlist():
+    from types import SimpleNamespace
+
+    from commands.complements.harness_core.policy import released_llm_tasks
+
+    manifest = SimpleNamespace(DEFAULT_LLM_DENIED=["shell:run"])
+    policy = {"llm_allowed_tasks": ["logs:tail"], "llm_denied_tasks": []}
+
+    assert released_llm_tasks(policy, manifest) == []
+
+
 def test_pack_denied_allowed_list_defers_to_policy():
     from types import SimpleNamespace
 

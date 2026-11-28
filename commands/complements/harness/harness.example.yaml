@@ -135,6 +135,7 @@ policy:
   # Blocos colados do chat não executam estas tarefas (padrão abaixo). Quando a chave
   # existe (inclusive vazia), ela substitui também a lista padrão de cada pack
   # (ex.: /harness-exec nega shell:run, py:run, docker:exec e git:run).
+  # `env:check` e `/harness config` mostram a lista efetiva e o que foi liberado.
   # llm_denied_tasks: [shell:run, py:run, docker:exec]
   # llm_allowed_tasks: [code:read, code:search]   # se definido, só estas
   redact:

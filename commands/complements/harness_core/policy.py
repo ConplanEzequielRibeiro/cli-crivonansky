@@ -18,7 +18,10 @@ def llm_task_denied(policy: dict, task: str) -> str | None:
     """Motivo da negação de ``task`` para blocos do LLM (ou ``None``).
 
     ``policy.llm_allowed_tasks``, quando definido, vence: só ele é permitido.
-    Sem ele, vale ``policy.llm_denied_tasks`` (padrão: shell, python e docker).
+    Sem ele, vale ``policy.llm_denied_tasks``; quando a chave não existe no
+    ``harness.yaml``, vale o ``DEFAULT_LLM_DENIED`` global acima (shell, python,
+    docker e watch). O ``DEFAULT_LLM_DENIED`` de cada pack é aplicado antes,
+    por ``llm_pack_denied`` (ex.: ``git:run`` no ``/harness-exec``).
     """
     allowed = policy.get("llm_allowed_tasks")
     if allowed is not None:
@@ -36,6 +39,44 @@ def llm_task_denied(policy: dict, task: str) -> str | None:
     return None
 
 
+def effective_llm_denied(policy: dict, manifest) -> tuple[list[str], str]:
+    """Lista efetiva de tarefas negadas ao LLM e a origem, para um pack.
+
+    ``policy.llm_allowed_tasks`` vence (allowlist); sem ela,
+    ``policy.llm_denied_tasks`` — quando a chave existe, mesmo vazia —
+    substitui o ``DEFAULT_LLM_DENIED`` do manifesto; sem a chave, vale o
+    manifesto.
+    """
+    if policy.get("llm_allowed_tasks") is not None:
+        return (
+            [str(item) for item in policy["llm_allowed_tasks"]],
+            "policy.llm_allowed_tasks (allowlist)",
+        )
+    denied = policy.get("llm_denied_tasks")
+    if denied is None:
+        return (
+            [str(item) for item in (getattr(manifest, "DEFAULT_LLM_DENIED", ()) or ())],
+            "padrao do pack",
+        )
+    return [str(item) for item in denied], "harness.yaml (substitui o padrao do pack)"
+
+
+def released_llm_tasks(policy: dict, manifest) -> list[str]:
+    """Tarefas do padrao do pack que ``policy.llm_denied_tasks`` deixa de negar.
+
+    Serve para diagnóstico: mostra o efeito da substituição antes de um bloco
+    do LLM passar pela política.
+    """
+    if policy.get("llm_allowed_tasks") is not None:
+        return []
+    denied = policy.get("llm_denied_tasks")
+    if denied is None:
+        return []
+    configured = {str(item) for item in denied}
+    default = getattr(manifest, "DEFAULT_LLM_DENIED", ()) or ()
+    return [str(item) for item in default if str(item) not in configured]
+
+
 def llm_pack_denied(policy: dict, manifest, task: str) -> bool:
     """``task`` é negada a blocos do LLM pela lista efetiva do pack?
 
@@ -46,10 +87,8 @@ def llm_pack_denied(policy: dict, manifest, task: str) -> bool:
     """
     if policy.get("llm_allowed_tasks") is not None:
         return False
-    denied = policy.get("llm_denied_tasks")
-    if denied is None:
-        denied = getattr(manifest, "DEFAULT_LLM_DENIED", ()) or ()
-    return task in {str(item) for item in denied}
+    denied, _source = effective_llm_denied(policy, manifest)
+    return task in set(denied)
 
 
 def _call_intent_fn(fn, params: dict, config: dict) -> str:

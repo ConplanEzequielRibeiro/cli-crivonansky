@@ -64,6 +64,41 @@ def _check_command(label: str, cmd: list[str], timeout: float = 15) -> tuple[str
     return _line(label, ok, detail), ok
 
 
+def _llm_policy_lines(config: dict) -> list[str]:
+    """Diagnóstico da política do LLM quando o YAML substitui o padrão dos packs."""
+    policy = config.get("policy") or {}
+    if policy.get("llm_denied_tasks") is None:
+        return []
+
+    from commands.complements.harness_core import packs
+    from commands.complements.harness_core.policy import (
+        effective_llm_denied,
+        released_llm_tasks,
+    )
+
+    lines = [
+        "- policy.llm_denied_tasks definido em harness.yaml: "
+        "substitui o padrao de cada pack (inclusive lista vazia)"
+    ]
+    manifests = packs.manifests()
+    for name in packs.KNOWN_PACKS:
+        if not packs.is_enabled(config, name):
+            continue
+        manifest = manifests.get(name)
+        if manifest is None:
+            continue
+        denied, source = effective_llm_denied(policy, manifest)
+        owned = set(getattr(manifest, "TASKS", ()) or ())
+        denied = [task for task in denied if task in owned]
+        parts = [f"{name}: {', '.join(denied) or '(nenhuma)'}"]
+        released = released_llm_tasks(policy, manifest)
+        if released:
+            parts.append(f"LIBERADAS: {', '.join(released)}")
+        parts.append(source)
+        lines.append("  - " + " | ".join(parts))
+    return lines
+
+
 def handle(ctx, params):
     lines: list[str] = []
     ok_all = True
@@ -101,6 +136,11 @@ def handle(ctx, params):
         f"- tamanho do workspace: knowledge {_mb(knowledge_size)} | runs {_mb(runs_size)} "
         "(limpe com `clean:artifacts`/`clean:runs`)"
     )
+
+    try:
+        lines.extend(_llm_policy_lines(ctx.config))
+    except Exception as exc:  # noqa: BLE001 - diagnóstico complementar
+        lines.append(f"- AVISO: politica do LLM indisponivel: {exc}")
 
     try:
         from .. import manifest

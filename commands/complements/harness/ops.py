@@ -112,6 +112,36 @@ def _add_tools_info(info: dict, config_path_arg: str | None = None) -> None:
         pass
 
     try:
+        from commands.complements.harness_core import packs
+        from commands.complements.harness_core.policy import (
+            effective_llm_denied,
+            released_llm_tasks,
+        )
+
+        policy = config.get("policy") or {}
+        if policy.get("llm_denied_tasks") is not None:
+            info["llm_denied_source"] = "harness.yaml (substitui os padroes dos packs)"
+            effective = []
+            released = []
+            manifests = packs.manifests()
+            for name in packs.KNOWN_PACKS:
+                if not packs.is_enabled(config, name):
+                    continue
+                manifest = manifests.get(name)
+                if manifest is None:
+                    continue
+                denied, _source = effective_llm_denied(policy, manifest)
+                owned = set(getattr(manifest, "TASKS", ()) or ())
+                denied = [task for task in denied if task in owned]
+                effective.append(f"{name}: {', '.join(denied) or '(nenhuma)'}")
+                for task in released_llm_tasks(policy, manifest):
+                    released.append(f"{task} ({name})")
+            info["llm_denied_effective"] = " | ".join(effective)
+            info["llm_denied_released"] = ", ".join(released) or "(nenhuma)"
+    except Exception:  # noqa: BLE001 - informativo
+        pass
+
+    try:
         from types import SimpleNamespace
 
         from commands.complements.harness import graphdb
