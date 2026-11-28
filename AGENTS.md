@@ -182,6 +182,10 @@ Each request builds a **fresh** executor via `core/bootstrap.py:build_executor()
 
 A gulp.js-inspired task runner. Define tasks in `runfile.py` (project root) using the `core.run` API:
 
+`runfile.py` also loads `runfile.local.py` when present (gitignored). Use that file for
+machine/company-specific tasks (local paths, containers, cleanup); it may import
+`core.run` and override a default task with the same name.
+
 ```python
 from core.run import task, src, dest, series, parallel, watch, cmd
 

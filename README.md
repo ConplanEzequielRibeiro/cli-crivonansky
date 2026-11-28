@@ -291,6 +291,11 @@ crivonansky/
 
 O Crivonansky possui um task runner inspirado no gulp.js. Defina tasks em um arquivo `runfile.py` na raiz do projeto:
 
+O `runfile.py` também carrega, se existir, `runfile.local.py` (não versionado, no
+`.gitignore`) depois das tasks padrão. Use esse arquivo para tasks específicas da
+máquina/empresa (caminhos, containers e limpeza locais); ele pode importar `core.run` e
+sobrescrever uma task padrão de mesmo nome.
+
 ```python
 from core.run import task, src, dest, series, parallel, watch, cmd
 

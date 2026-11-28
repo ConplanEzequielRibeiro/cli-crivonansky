@@ -13,6 +13,10 @@ build/
 tasks.json
 temptest.txt
 
+# Tarefas e scripts do ambiente local (nao versionar)
+runfile.local.py
+scripts/local/
+
 # Harness: dependencias instaladas e artefatos gerados dentro do plugin
 commands/complements/harness/vendor/
 commands/complements/harness/workspace/
