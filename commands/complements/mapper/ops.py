@@ -1,12 +1,10 @@
 """Operações de ciclo de vida do plugin mapper.
 
-Concentra instalação, subida/derrubada da fixture, preparação da base de
-conhecimento e pré-processamento. Tudo fica dentro de
-``commands/complements/mapper``:
+Concentra instalação, preparação da base de conhecimento e diagnóstico.
+Tudo fica dentro de ``commands/complements/mapper``:
 
 * ``.venv``        - dependências Python do plugin
-* ``vendor``       - local-rag-system (opcional, com ``-WithRag``)
-* ``workspace``    - mapper.yaml, knowledge/ e runs/
+* ``workspace``    - mapper.yaml (ou harness.yaml legado), knowledge/ e runs/
 * ``fixture``      - exemplo-locadora (RotaCar)
 
 O módulo usa apenas a stdlib no import, para que ``/mapper install`` funcione

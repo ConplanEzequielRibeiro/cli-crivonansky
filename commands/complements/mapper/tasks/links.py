@@ -546,7 +546,7 @@ def _resolve_symbol(
 
 
 # ---------------------------------------------------------------------------
-# Markdown para o RAG
+# Markdown dos vínculos (visões tables/*.md)
 # ---------------------------------------------------------------------------
 def _flat(text: str | None, limit: int = 160) -> str:
     flat = " ".join((text or "").split())
