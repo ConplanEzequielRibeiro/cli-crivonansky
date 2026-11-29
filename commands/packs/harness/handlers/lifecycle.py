@@ -28,35 +28,12 @@ def install(pack, args):
     )
 
 
-def start(pack, args):
-    from commands.complements.harness import ops
-
-    return _op(
-        ops.start(
-            no_docker=args.get("no_docker", False),
-            config_path_arg=args.get("config"),
-        )
-    )
-
-
-def stop(pack, args):
-    from commands.complements.harness import ops
-
-    return _op(
-        ops.stop(
-            purge=args.get("purge", False),
-            config_path_arg=args.get("config"),
-        )
-    )
-
-
 def prepare(pack, args):
     from commands.complements.harness import ops
 
     return _op(
         ops.prepare(
             full=args.get("full", False),
-            no_docker=args.get("no_docker", False),
             config_path_arg=args.get("config"),
         )
     )

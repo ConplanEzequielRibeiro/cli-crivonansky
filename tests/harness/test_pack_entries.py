@@ -43,8 +43,6 @@ def test_mapping_owns_lifecycle_context_and_reports():
 
     assert {
         "install",
-        "start",
-        "stop",
         "prepare",
         "config",
         "ask",
@@ -54,6 +52,8 @@ def test_mapping_owns_lifecycle_context_and_reports():
         "prompt",
     } <= subs
     for removed in (
+        "start",
+        "stop",
         "exec",
         "patch-apply",
         "watch-clip",

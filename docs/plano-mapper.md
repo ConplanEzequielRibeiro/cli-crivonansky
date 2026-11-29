@@ -344,10 +344,10 @@ Regras de compatibilidade (sem alias de comando, conforme `AGENTS.md`):
 - Critério: imports sem `yaml` no caminho de execução (se C6 aprovado); testes verdes.
 
 ### M4 — Ciclo de vida e fixture
-- [ ] Remover `start`/`stop` do pack; mover compose da fixture para
-      `docker.environments` e `setup.ps1` para uma task de runfile.
-- [ ] `install` sem Docker/RAG obrigatórios; `prepare` sem subir fixture.
-- [ ] `mapper install --check-only` funciona em host sem Docker.
+- [x] Remover `start`/`stop` do pack; mover compose da fixture para
+      `docker.environments` e `setup.ps1` para a task `fixture_setup` do runfile.
+- [x] `install` sem Docker/RAG obrigatórios; `prepare` sem subir fixture.
+- [x] `mapper install --check-only` funciona em host sem Docker.
 - Critério: `env:check` e `prepare` funcionam com banco via dump e com banco ao vivo.
 
 ### M5 — Rename

@@ -125,7 +125,10 @@ def test_repo_config_is_structure_only():
     data = json.loads((root / "crivonansky.json").read_text(encoding="utf-8"))
 
     assert data["version"] == 1
-    assert data["docker"]["environments"] == {}
+    # Ambientes versionados precisam ser relativos ao repositório (sem path de máquina).
+    for value in data["docker"]["environments"].values():
+        assert not Path(value).is_absolute()
+        assert (root / value).is_file(), value
     assert data["desktop"]["workspaces"] == {}
     text = (root / "crivonansky.json").read_text(encoding="utf-8")
     assert "C:/" not in text and "C:\\\\" not in text

@@ -3,7 +3,7 @@
   Instala o plugin harness dentro de commands\complements\harness.
 
 .DESCRIPTION
-  Verifica Python 3.10+, Git e Docker; cria o venv do plugin com os
+  Verifica Python 3.10+ e Git; cria o venv do plugin com os
   requirements; instala requirements-harness.txt no interpretador do CLI; e
   grava a secao harness em crivonansky.local.json a partir de
   harness.example.yaml.
@@ -23,7 +23,7 @@
   Apenas verifica as dependências e o estado dos diretórios, sem instalar.
 
 .PARAMETER SkipDocker
-  Não exige o Docker (útil em máquinas sem Docker Desktop).
+  Mantido por compatibilidade; a instalação não exige mais Docker.
 
 .PARAMETER ForceConfig
   Sobrescreve a secao harness no crivonansky.local.json mesmo se ela já existir.
@@ -516,7 +516,7 @@ Write-Step "Verificando dependencias"
 $missing = @()
 
 if (-not (Test-Command "git")) { $missing += "Git" }
-if (-not $SkipDocker -and -not (Test-Command "docker")) { $missing += "Docker Desktop" }
+# Docker não é obrigatório: o pack só mapeia código e banco (dump ou live).
 
 $script:HasCompiler = Test-Compiler
 if ($script:HasCompiler) {
@@ -546,7 +546,7 @@ else {
 
 if (Test-Command "git") { Write-Ok "Git: $(git --version)" }
 if (Test-Command "docker") { Write-Ok "Docker: $(docker --version)" }
-elseif ($SkipDocker) { Write-Warn "Docker ignorado (-SkipDocker)" }
+else { Write-Warn "Docker nao encontrado (opcional para mapeamento via dump)" }
 
 if (-not (Test-Path $requirements)) { $missing += "requirements.txt do plugin ($requirements)" }
 if (-not (Test-Path $hostRequirements)) { $missing += "requirements-harness.txt ($hostRequirements)" }
@@ -564,7 +564,6 @@ if ($missing.Count -gt 0) {
     Write-Host ""
     Write-Host "Instale-as e rode novamente. Sugestoes:" -ForegroundColor Yellow
     if ($missing -contains "Git") { Write-Host "  Git: https://git-scm.com/download/win" }
-    if ($missing -contains "Docker Desktop") { Write-Host "  Docker: https://www.docker.com/products/docker-desktop/" }
     if ($missing -match "Python") {
         Write-Host "  Python 3.10+: https://www.python.org/downloads/"
         Write-Host "  Se o Python ja esta instalado, informe o caminho: -PythonExe C:\caminho\python.exe"

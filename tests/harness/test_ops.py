@@ -127,7 +127,6 @@ def test_install_reports_missing_installer(tmp_path, monkeypatch):
 def test_prepare_indexes_skeleton_before_links(monkeypatch):
     tasks = []
 
-    monkeypatch.setattr(ops, "start", lambda **kwargs: TaskResult(True, "start ok"))
     monkeypatch.setattr(ops, "ensure_config", lambda *args, **kwargs: "cfg")
     monkeypatch.setattr(ops, "_set_db_env", lambda *args, **kwargs: None)
 
@@ -179,42 +178,6 @@ def test_config_info_includes_profile_and_skeleton(tmp_path, monkeypatch):
     assert "capabilities" not in info
 
 
-def _stub_start(monkeypatch):
-    calls = {"docker": 0, "powershell": 0}
-
-    monkeypatch.setattr(ops, "ensure_config", lambda *args, **kwargs: "cfg")
-    monkeypatch.setattr(ops, "_set_db_env", lambda *args, **kwargs: None)
-
-    def fake_docker():
-        calls["docker"] += 1
-        return True
-
-    def fake_powershell(*args, **kwargs):
-        calls["powershell"] += 1
-        return ProcessResult(0, "fixture ok", "")
-
-    monkeypatch.setattr(ops, "_docker_available", fake_docker)
-    monkeypatch.setattr(ops, "_powershell", fake_powershell)
-    return calls
-
-
-def test_start_no_docker_skips_fixture(monkeypatch):
-    calls = _stub_start(monkeypatch)
-
-    result = ops.start(no_docker=True)
-
-    assert result.success is True
-    assert calls["docker"] == 0
-    assert calls["powershell"] == 0
-    assert "nada a iniciar" in result.summary
-
-
-def test_start_without_no_docker_starts_fixture(monkeypatch):
-    calls = _stub_start(monkeypatch)
-
-    result = ops.start()
-
-    assert result.success is True
-    assert calls["docker"] == 1
-    assert calls["powershell"] == 1
-    assert result.summary == "fixture no ar"
+def test_fixture_lifecycle_is_not_in_ops():
+    assert not hasattr(ops, "start")
+    assert not hasattr(ops, "stop")

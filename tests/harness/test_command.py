@@ -16,8 +16,6 @@ def test_help_lists_lifecycle_and_contract_subcommands():
 
     for subcommand in (
         "install",
-        "start",
-        "stop",
         "prepare",
         "config",
         "run",
@@ -26,24 +24,16 @@ def test_help_lists_lifecycle_and_contract_subcommands():
         "hooks",
     ):
         assert subcommand in text
-    for removed in ("exec", "patch-apply", "watch-clip", "state-save", "cli-list"):
+    for removed in (
+        "exec",
+        "start",
+        "stop",
+        "patch-apply",
+        "watch-clip",
+        "state-save",
+        "cli-list",
+    ):
         assert removed not in text
-
-
-def test_start_forwards_no_docker_flag(monkeypatch):
-    captured = {}
-
-    def fake_start(**kwargs):
-        captured.update(kwargs)
-        return TaskResult(True, "ok")
-
-    monkeypatch.setattr("commands.complements.harness.ops.start", fake_start)
-
-    ok, data = cli.execute("harness", ["start", "--no-docker"])
-
-    assert ok is True
-    assert captured["no_docker"] is True
-    assert data["summary"] == "ok"
 
 
 def test_db_context_summarizes_schema_catalog(tmp_path):

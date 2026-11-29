@@ -308,105 +308,12 @@ def install(
 
 
 # ---------------------------------------------------------------------------
-# start / stop
-# ---------------------------------------------------------------------------
-def start(
-    no_docker: bool = False,
-    config_path_arg: str | None = None,
-) -> TaskResult:
-    config = ensure_config(config_path_arg)
-    _set_db_env(config)
-
-    details: list[str] = []
-    fixture_started = False
-
-    if no_docker:
-        details.append("fixture ignorada (--no-docker)")
-    else:
-        compose = FIXTURE_ROOT / "docker-compose.yml"
-        setup = FIXTURE_ROOT / "setup.ps1"
-        if not compose.is_file() or not setup.is_file():
-            return TaskResult(False, f"fixture não encontrada em {FIXTURE_ROOT}", exit_code=2)
-
-        if not _docker_available():
-            return TaskResult(False, "Docker Desktop não está em execução", exit_code=2)
-
-        started = _powershell(setup, cwd=FIXTURE_ROOT, timeout=900)
-        if getattr(started, "timed_out", False):
-            return TaskResult(
-                False,
-                "subida da fixture: timeout",
-                details=getattr(started, "combined", ""),
-                exit_code=124,
-                status="timeout",
-            )
-        if started.exit_code != 0:
-            return TaskResult(
-                False,
-                "falha ao subir a fixture",
-                details=getattr(started, "combined", ""),
-                exit_code=started.exit_code,
-            )
-
-        fixture_started = True
-        details.append(getattr(started, "combined", ""))
-
-    summary = "fixture no ar" if fixture_started else "nada a iniciar (--no-docker)"
-
-    return TaskResult(
-        True,
-        summary,
-        details="\n".join(part for part in details if part),
-    )
-
-
-def stop(purge: bool = False, config_path_arg: str | None = None) -> TaskResult:
-    config = resolve_config(config_path_arg)
-    details: list[str] = []
-
-    if config:
-        _set_db_env(config)
-
-    compose = FIXTURE_ROOT / "docker-compose.yml"
-    if not compose.is_file():
-        return TaskResult(False, f"docker-compose.yml não encontrado: {compose}", exit_code=2)
-
-    cmd = ["docker", "compose", "-f", str(compose), "down"]
-    if purge:
-        cmd.append("-v")
-
-    result = run_process(cmd, cwd=str(FIXTURE_ROOT), timeout=300)
-    if getattr(result, "timed_out", False):
-        return TaskResult(
-            False,
-            "parada da fixture: timeout",
-            details=getattr(result, "combined", ""),
-            exit_code=124,
-            status="timeout",
-        )
-
-    details.append(getattr(result, "combined", ""))
-    ok = result.exit_code == 0
-    return TaskResult(
-        ok,
-        "ambiente parado" + (" (volume removido)" if purge else "") if ok else "falha ao parar a fixture",
-        details="\n".join(part for part in details if part),
-        exit_code=result.exit_code,
-    )
-
-
-# ---------------------------------------------------------------------------
-# prepare / preprocess
+# prepare
 # ---------------------------------------------------------------------------
 def prepare(
     full: bool = False,
-    no_docker: bool = False,
     config_path_arg: str | None = None,
 ) -> TaskResult:
-    started = start(no_docker=no_docker, config_path_arg=config_path_arg)
-    if not started.success:
-        return started
-
     config = ensure_config(config_path_arg)
     _set_db_env(config)
 
@@ -418,7 +325,7 @@ def prepare(
         ("db:links", {}),
     ]
 
-    details = [started.summary]
+    details: list[str] = []
     progress = Progress("prepare", log_path=str(PLUGIN_ROOT / "workspace" / "prepare.log"))
     progress.start(f"base de conhecimento: {len(tasks)} etapa(s)")
 
@@ -442,8 +349,3 @@ def prepare(
 
 
 
-
-
-def _docker_available() -> bool:
-    result = run_process(["docker", "info"], timeout=20)
-    return result.exit_code == 0 and not getattr(result, "timed_out", False)

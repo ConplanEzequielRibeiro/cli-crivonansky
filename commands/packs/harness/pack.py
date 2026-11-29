@@ -67,31 +67,12 @@ PACK = HarnessPackManifest(
                 CONFIG_OPTION,
             ),
         ),
-        "start": SubCommand(
-            "",
-            f"{_HANDLERS}.lifecycle:start",
-            "Sobe a fixture (MySQL/PHP) do exemplo versionado",
-            options=(
-                Option("no-docker", type="bool", help="Não sobe a fixture"),
-                CONFIG_OPTION,
-            ),
-        ),
-        "stop": SubCommand(
-            "",
-            f"{_HANDLERS}.lifecycle:stop",
-            "Para a fixture",
-            options=(
-                Option("purge", type="bool", help="Remove os volumes"),
-                CONFIG_OPTION,
-            ),
-        ),
         "prepare": SubCommand(
             "",
             f"{_HANDLERS}.lifecycle:prepare",
             "Monta a base de conhecimento do mapeamento",
             options=(
                 Option("full", type="bool", help="Força a coleta completa"),
-                Option("no-docker", type="bool", help="Não sobe a fixture"),
                 CONFIG_OPTION,
             ),
         ),

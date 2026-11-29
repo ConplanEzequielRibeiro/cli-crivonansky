@@ -122,25 +122,26 @@ Para reinstalar do zero, remova `.venv/` e rode `/harness install`.
 
 | Subcomando | O que faz | Flags |
 |---|---|---|
-| `start` | Sobe a fixture MySQL/PHP | `--no-docker` |
-| `stop` | Para a fixture | `--purge` |
-| `prepare` | `start` + coleta + esqueleto | `--full`, `--no-docker` |
+| `prepare` | Coleta o banco + esqueleto + vínculos | `--full` |
 | `config` | Mostra caminhos do plugin/workspace/venv, `tools.*` e o perfil efetivo | — |
 
 ```text
-/harness start                    # fixture MySQL/PHP
-/harness start --no-docker        # nada a iniciar
 /harness prepare                  # db:snapshot, code:skeleton, db:links
 /harness prepare --full           # esqueleto completo
 /harness config                   # mostra caminhos usados
 ```
 
+O pack **não** sobe/derruba contêineres. O banco vem de `legacy.schema_dump` ou de um
+MySQL já no ar. A fixture versionada sobe com `/dev run --task fixture_setup`
+(`setup.ps1`) e para com `/docker env stop --env exemplo-locadora` (compose em
+`docker.environments`).
+
 **`prepare`** para no primeiro erro e informa em qual tarefa parou. A ordem é fixa:
 `db:snapshot` → `code:skeleton` → `db:links`. O esqueleto vem **antes** do `db:links`
 porque é ele que resolve o símbolo (função/método) de cada ocorrência de SQL.
 
-**`start`** sobe a fixture (`setup.ps1` + healthchecks + usuários MySQL) e define
-`HARNESS_DB_USER=rotacar_read` / `HARNESS_DB_PASSWORD=readpass` se não existirem.
+O `prepare` define `HARNESS_DB_USER=rotacar_read` / `HARNESS_DB_PASSWORD=readpass` se
+não existirem (credenciais da fixture).
 
 ## Uso do contrato
 
@@ -202,8 +203,6 @@ segue o mesmo pipeline das demais tarefas (bloco `crivonansky-result` impresso e
 | `--dry-run` | `run` | Valida tarefa e política, sem executar |
 | `--chave valor` | `run` | Parâmetro da tarefa (`--split-map=true` etc.) |
 | `--context ...` | `ask` | Contextos do prompt |
-| `--no-docker` | `start`, `prepare` | Não inicia a fixture |
-| `--purge` | `stop` | Remove o volume do MySQL |
 | `--full` | `prepare`, `code:skeleton` | Reindexação completa |
 | `--split-map` / `--map-part-chars N` | `code:skeleton` | Mapa completo em `map/part-NNN.md` + índice |
 | `--part N` | `code:skeleton` (`level=part`) | Devolve uma parte do mapa dividido |
@@ -543,5 +542,5 @@ os diretórios do seu projeto.
 | `code:search` retorna `ripgrep (rg) não encontrado` | `rg` fora do PATH | instale o ripgrep ou aponte `tools.rg` |
 | `code:symbol` sem definições | esqueleto ausente/desatualizado | rode `harness run code:skeleton` |
 | `db:links` sem o campo `symbol` | esqueleto não gerado | rode `code:skeleton` antes de `db:links` |
-| `docker exec ... container not found` | MySQL não está no ar | `harness start` |
-| `db:snapshot` cai no modo dump | Docker/contêiner indisponível | `harness start` ou use `--source dump` |
+| `docker exec ... container not found` | MySQL não está no ar | `/dev run --task fixture_setup` ou suba o banco do projeto |
+| `db:snapshot` cai no modo dump | Docker/contêiner indisponível | configure `legacy.schema_dump` ou use `--source dump` |

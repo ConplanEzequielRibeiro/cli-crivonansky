@@ -175,9 +175,7 @@ TUI). Sem argumentos, abre a TUI normalmente.
 | Subcomando | Uso | O que faz |
 |---|---|---|
 | `install` | `install [--force] [--skip-docker] [--check-only] [--python CAMINHO]` | Valida pré-requisitos, cria o venv e grava a seção `harness` em `crivonansky.local.json` |
-| `start` | `start [--no-docker]` | Sobe a fixture MySQL/PHP do exemplo versionado |
-| `stop` | `stop [--purge]` | Para a fixture (`--purge` remove o volume) |
-| `prepare` | `prepare [--full] [--no-docker]` | Executa `db:snapshot` → `code:skeleton` → `db:links` |
+| `prepare` | `prepare [--full]` | Executa `db:snapshot` → `code:skeleton` → `db:links` |
 | `config` | `config` | Mostra plugin, config, workspace, fixture, venv e perfil de stack |
 | `run` | `run <task> [--chave valor ...] [--yes] [--dry-run]` | Executa uma tarefa do catálogo |
 | `ask` | `ask --question "pergunta" [--context map,brief,skeleton,db,code] [--budget TOKENS]` | Monta prompt com contexto e copia para o clipboard |
@@ -193,10 +191,11 @@ Exemplos:
 ```powershell
 # ciclo completo
 python crivonansky.py harness install
-python crivonansky.py harness start
-python crivonansky.py harness start --no-docker
-python crivonansky.py harness prepare
-python crivonansky.py harness stop --purge
+python crivonansky.py harness prepare   # banco via dump ou já no ar
+
+# fixture de exemplo (opcional, fora do pack)
+python crivonansky.py dev run --task fixture_setup
+python crivonansky.py docker env stop --env exemplo-locadora
 
 # uso do catálogo
 python crivonansky.py harness run db:schema --table tb_veiculos

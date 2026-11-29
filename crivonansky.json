@@ -1,7 +1,9 @@
 {
   "version": 1,
   "docker": {
-    "environments": {}
+    "environments": {
+      "exemplo-locadora": "commands/complements/harness/fixture/exemplo-locadora/docker-compose.yml"
+    }
   },
   "desktop": {
     "workspaces": {},

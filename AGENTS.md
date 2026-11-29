@@ -12,7 +12,7 @@
 - **`core/`** — framework: `Command` (ABC), `CommandRegistry`, `CLIContext`, `CommandParser` (uses `shlex`), `CommandExecutor` (captures stdout via `io.StringIO`), `load_commands` (dynamic import via `importlib`), and `result_block` (the `crivonansky-result` envelope + clipboard used by `/help`).
 - **`core/run/`** — task runner subsystem (gulp.js-style). `task`, `src`, `dest`, `series`, `parallel`, `watch`, `cmd`. Loads `runfile.py` dynamically. See dedicated section below.
 - **`commands/`** — plugins auto-discovered by `loader.py`. Any `.py` file with a class inheriting `Command` is loaded.
-- **`commands/complements/`** — internal dependencies of plugins (not auto-discovered): `task_plugin/`, `db_tools_plugin/`, `work_analysis.py`, and `harness/` (self-contained harness plugin with its own `.venv`, `vendor/`, `workspace/` and `fixture/`).
+- **`commands/complements/`** — internal dependencies of plugins (not auto-discovered): `task_plugin/`, `db_tools_plugin/`, `work_analysis.py`, and `harness/` (self-contained mapping plugin with its own `.venv`, `workspace/` and `fixture/`).
 - **`core/packs/`** — pack infrastructure: `manifest.py` (`PackManifest`/`SubCommand`), `dispatch.py` (`PackCommand`), `registry.py` (discovers `commands/packs/*/pack.py`) and `config.py` (`crivonansky.json` + `crivonansky.local.json`, stdlib JSON). Shared helpers in `helpers/` (`proc.py`: PowerShell/Docker; `markdown.py`: HTML→Markdown). One command per domain, handlers imported lazily.
 - **TUI** (`tui_app.py` + `tui_log.py` + `tui_logo.py`) — Textual app. Built-in commands `/clear` and `/quit` are handled in TUI, not as plugins. No `on_mount`, `tui_logo.banner()` é escrito no log como texto inicial (arte em caracteres do boneco com cigarro escorado no nome estilizado — versão compacta em telas estreitas — seguida da dica de `/help`); o cabeçalho exibe só o título. Dropdown on `/` key (with descriptions and `Tab` completion), history with `↑`/`↓` (persisted via `platformdirs`; override with `CRIVONANSKY_HISTORY`). A barra de comando é um `TextArea` com quebra automática de linha (`Enter` envia, `Tab` completa); o histórico abre do último comando digitado para o primeiro. `WrappingRichLog` wraps at the panel width, re-renders on resize (reflow), pauses auto-scroll on wheel-up and adds search (`Ctrl+F`), save (`Ctrl+S`), end (`F2`), wrap toggle (`F4`) and clear (`Ctrl+L`). Output export honors `CRIVONANSKY_OUTPUT_DIR`.
 - **Config files** (root JSON): `crivonansky.json` is the packs' single config (via `core/packs/config.py`), with the optional non-versioned overlay `crivonansky.local.json`.
@@ -49,10 +49,10 @@ Code navigation is **JIT** (`code:search`/`read`/`outline`/`symbol` over a light
 | `mcp_server.py` (raiz) | Fachada fina do MCP nativo; a implementação vive em `core/mcp/` (`server`, `catalog`, `policy`, `runner`) e expõe todos os comandos por `commands`/`help`/`execute`, com restrições globais na seção `mcp` e escrita bloqueada por padrão |
 | `commands/packs/harness/pack.py` + `handlers/` | Entrada do `/harness`: `HarnessPackManifest`, lifecycle, `ask`, `hooks` e subcomandos comuns |
 | `commands/complements/harness_core/pack_manifest.py` | `HarnessPackManifest` (TASKS + loader; só constantes, sem PyYAML) |
-| `commands/complements/harness_core/commands.py` | Implementação de `run`/`tasks`/`runs`/`prompt`, sem despacho |
+| `commands/complements/harness_core/commands.py` | Implementação de `run`/`tasks`/`prompt`, sem despacho |
 | `commands/complements/harness_core/cli.py` | Fachada de compatibilidade: `execute()` delega ao `PackCommand` |
 | `commands/complements/harness_core/packs.py` | Descoberta via `core.packs.registry.discover()` e mapa `tarefa -> dono` |
-| `commands/complements/harness/ops.py` | `install`, `start`, `stop`, `prepare`, `config` |
+| `commands/complements/harness/ops.py` | `install`, `prepare`, `config` (fixture via `/dev run --task fixture_setup` e `/docker env`) |
 | `commands/complements/harness/install.ps1` | Installs the plugin: creates the venv, installs `requirements.txt`, installs `requirements-harness.txt` into the CLI interpreter and writes the `harness` section to `crivonansky.local.json` |
 | `commands/complements/harness_core/bootstrap.py` | Checks PyYAML/pyperclip/sqlglot in the current interpreter and returns a pip hint; **never** mutates `sys.path` |
 | `commands/complements/harness_core/config.py` | Loads the `harness:` section of `crivonansky.json` (precedence: `--config` → `HARNESS_CONFIG` → `crivonansky.json` → legacy `workspace/harness.yaml`) and resolves relative paths |
@@ -77,9 +77,7 @@ Lifecycle subcommands:
 
 ```text
 /harness install [--force] [--skip-docker] [--check-only] [--python CAMINHO]
-/harness start [--no-docker]
-/harness stop [--purge]
-/harness prepare [--full] [--no-docker]
+/harness prepare [--full]
 /harness config
 ```
 
@@ -95,9 +93,11 @@ Contract subcommands:
 Notes:
 
 - Só `/harness` é registrado; não há capacidades nem `--capability`.
-- `start --no-docker` skips the fixture and returns `nada a iniciar`.
 - `prepare` runs `db:snapshot` → `code:skeleton` → `db:links`. The skeleton must run
-  before `db:links` so the `symbol` field of the links can be resolved.
+  before `db:links` so the `symbol` field of the links can be resolved. O banco vem de
+  `legacy.schema_dump` ou de um MySQL já no ar; o pack não sobe/derruba contêineres.
+- A fixture versionada sobe por `/dev run --task fixture_setup` (setup.ps1) e para por
+  `/docker env stop --env exemplo-locadora` (compose em `docker.environments`).
 - `code:skeleton` has levels (`index`/`map`/`dir`/`part`) and writes `MAP.md` +
   `dirs/*.md`; `split_map` (`skeleton.map_split`) writes the complete map as
   `map/part-NNN.md` + an index in `MAP.md` when it exceeds `map_part_chars`.

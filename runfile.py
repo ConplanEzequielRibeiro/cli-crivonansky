@@ -5,6 +5,14 @@ from core.run import task, series
 
 
 SCRIPT_DIR = Path(__file__).resolve().parent / "scripts" / "maintenance"
+FIXTURE_DIR = (
+    Path(__file__).resolve().parent
+    / "commands"
+    / "complements"
+    / "harness"
+    / "fixture"
+    / "exemplo-locadora"
+)
 
 
 def _run_elevated(script_name: str):
@@ -14,6 +22,26 @@ def _run_elevated(script_name: str):
         f"-ArgumentList '-ExecutionPolicy','Bypass','-File','{script}'"
     )
     subprocess.Popen(f'start powershell -NoExit -Command "{inner}"', shell=True)
+
+
+@task
+def fixture_setup():
+    """Sobe a fixture MySQL/PHP do exemplo e cria os usuarios de leitura"""
+    script = FIXTURE_DIR / "setup.ps1"
+    if not script.is_file():
+        raise FileNotFoundError(f"fixture nao encontrada: {script}")
+    subprocess.run(
+        [
+            "powershell",
+            "-NoProfile",
+            "-ExecutionPolicy",
+            "Bypass",
+            "-File",
+            str(script),
+        ],
+        cwd=FIXTURE_DIR,
+        check=True,
+    )
 
 
 @task
