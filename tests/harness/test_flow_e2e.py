@@ -50,11 +50,9 @@ def test_full_flow(tmp_path, capsys):
     prompt = capsys.readouterr().out
     assert ok and "## Mapa do código" in prompt and "## Uso do orçamento" in prompt
 
-    # 2. bloco simulado do chat, executado como origem LLM
+    # 2. leitura de um arquivo do repositório pelo engine
     engine = HarnessEngine(config_path=config_path, interactive=False, sinks=["stdout"])
-    results, error = engine.handle_text(
-        "```crivonansky\nharness: 1\ntask: code:read\nparams:\n  file: cadastro/veiculo.php\n```",
-        origin="llm",
+    text, status = engine.run(
+        "code:read", {"file": "cadastro/veiculo.php"}, origin="llm"
     )
-    assert error is None and results[0]["status"] == "success"
-    assert "Ação" in results[0]["text"]
+    assert status == "success" and "Ação" in text

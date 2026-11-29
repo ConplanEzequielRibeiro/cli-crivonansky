@@ -23,7 +23,6 @@ def test_help_lists_lifecycle_and_contract_subcommands():
         "run",
         "ask",
         "tasks",
-        "runs",
         "hooks",
     ):
         assert subcommand in text
@@ -97,7 +96,7 @@ def test_single_no_clipboard_uses_stdout_sink(monkeypatch):
         def __init__(self, **kwargs):
             captured.update(kwargs)
 
-        def handle_block(self, raw, yes_allowed=True):
+        def run(self, task, params, **kwargs):
             return "ok", "success"
 
     monkeypatch.setattr(
@@ -117,7 +116,7 @@ def test_single_keeps_config_sinks_by_default(monkeypatch):
         def __init__(self, **kwargs):
             captured.update(kwargs)
 
-        def handle_block(self, raw, yes_allowed=True):
+        def run(self, task, params, **kwargs):
             return "ok", "success"
 
     monkeypatch.setattr(

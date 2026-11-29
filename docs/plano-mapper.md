@@ -333,13 +333,14 @@ Regras de compatibilidade (sem alias de comando, conforme `AGENTS.md`):
   verde com os testes removidos.
 
 ### M3 — Enxugamento interno
-- [ ] `run` → `catalog.dispatch` direto; apagar `contract.py` e a política de blocos.
-- [ ] Mover `redact` para `core/security/`; mover confirmação/negação para o MCP.
-- [ ] Simplificar `HarnessPackManifest` (sem `DEFAULT_LLM_DENIED`, `PROMPT_EXTRA`,
+- [x] `run` → `catalog.dispatch` direto; apagar `contract.py` e a política de blocos.
+- [x] Mover `redact` para `core/security/`; mover confirmação/negação para o MCP.
+- [x] Simplificar `HarnessPackManifest` (sem `DEFAULT_LLM_DENIED`, `PROMPT_EXTRA`,
       `capabilities`); `TASKS` como constante do pack.
-- [ ] `env:check` sem RAG e com Docker opcional.
-- [ ] `prepare` = `db:snapshot → code:skeleton → db:links`.
-- [ ] Avaliar remoção de PyYAML (C6).
+- [x] `env:check` sem RAG e com Docker opcional.
+- [x] `prepare` = `db:snapshot → code:skeleton → db:links`.
+- [x] Remover `runs`/histórico do pack.
+- [ ] Avaliar remoção de PyYAML (C6) — depende da migração de config na M5.
 - Critério: imports sem `yaml` no caminho de execução (se C6 aprovado); testes verdes.
 
 ### M4 — Ciclo de vida e fixture

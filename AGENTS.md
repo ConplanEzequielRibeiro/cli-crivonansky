@@ -88,7 +88,7 @@ Contract subcommands:
 ```text
 /harness run <task> [--chave valor ...] [--yes] [--dry-run]
 /harness ask --question "pergunta" [--context map,brief,skeleton,db,code] [--budget TOKENS]
-/harness prompt | tasks | runs [--last N] | run env:check
+/harness prompt | tasks | run env:check
 /harness hooks install|uninstall|status
 ```
 

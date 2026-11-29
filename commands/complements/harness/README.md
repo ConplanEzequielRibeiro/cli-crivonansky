@@ -72,15 +72,15 @@ commands/
     │   ├── fixture/exemplo-locadora/  # fixture RotaCar (versionada)
     │   ├── workspace/           # harness.yaml + knowledge/ + runs/ (gitignored)
     │   └── .venv/               # deps do plugin (gitignored)
-    └── harness_core/            # contrato, engine, config, runs, formatter,
-                                 # commands.py, pack_manifest.py e packs.py
+    └── harness_core/            # engine, config, formatter, commands.py,
+                                 # pack_manifest.py e packs.py
 ```
 
 O único comando é descoberto por `core.packs.registry.discover()`: o
 `commands/packs/harness/pack.py` expõe um `HarnessPackManifest` (subclasse de
 `PackManifest`) com `NAME`, `TASKS` e `LOAD_TASKS`. O `run` usa
 `SubCommand(passthrough=True)` porque o catálogo de 17 tarefas é dinâmico; lifecycle,
-`ask`, `tasks`, `runs` e `prompt` têm schema tipado.
+`ask`, `tasks` e `prompt` têm schema tipado.
 
 O `install.ps1` cria o venv do plugin, instala `requirements.txt`, instala
 `requirements-harness.txt` (raiz) no interpretador do CLI e grava a seção `harness` no
@@ -149,7 +149,6 @@ porque é ele que resolve o símbolo (função/método) de cada ocorrência de S
 /harness ask --question "<pergunta>" [--context map,brief,skeleton,db,code]
 /harness prompt
 /harness tasks
-/harness runs [--last N]
 /harness hooks install|uninstall|status
 /harness run env:check
 ```
@@ -186,10 +185,9 @@ Nada fica fixo no código, então tarefas novas entram no prompt automaticamente
 segue o mesmo pipeline das demais tarefas (bloco `crivonansky-result` impresso e copiado;
 `--no-clipboard` desliga a cópia).
 
-### `tasks` / `runs` / `hooks`
+### `tasks` / `hooks`
 
 - `tasks`: lista `tarefa`, `intent` (`read`/`write`) e descrição.
-- `runs --last N`: lista as últimas execuções de `workspace/runs/runs.jsonl`.
 - `hooks install|uninstall|status`: instala/remove hooks `post-commit` e `post-merge` no
   repositório legado. O padrão é `code:skeleton` (incremental); ajuste `hooks.tasks`.
 - `run env:check`: verifica git, Docker, workspace e `tools.*`. Docker é aviso, não falha:
@@ -203,7 +201,6 @@ segue o mesmo pipeline das demais tarefas (bloco `crivonansky-result` impresso e
 | `--yes` | `run` | Pula confirmação de escrita (não vale para blocos do LLM) |
 | `--dry-run` | `run` | Valida tarefa e política, sem executar |
 | `--chave valor` | `run` | Parâmetro da tarefa (`--split-map=true` etc.) |
-| `--last N` | `runs` | Quantidade listada (padrão 10) |
 | `--context ...` | `ask` | Contextos do prompt |
 | `--no-docker` | `start`, `prepare` | Não inicia a fixture |
 | `--purge` | `stop` | Remove o volume do MySQL |
@@ -225,9 +222,9 @@ segue o mesmo pipeline das demais tarefas (bloco `crivonansky-result` impresso e
 | `denied` | Barrado pela política ou pelo usuário |
 | `timeout` | O prazo expirou; o processo foi encerrado |
 
-Cada execução grava `workspace/runs/<id>/command.yaml`, `result.md` e `full.log`, além
-de uma linha em `runs.jsonl`. O clipboard recebe o bloco truncado por
-`output.max_chars.clipboard` (padrão 12.000 caracteres).
+Cada execução usa `workspace/runs/<id>/` apenas para logs de progresso (sem histórico
+indexado). O clipboard recebe o bloco truncado por `output.max_chars.clipboard`
+(padrão 12.000 caracteres).
 
 O workspace de conhecimento:
 

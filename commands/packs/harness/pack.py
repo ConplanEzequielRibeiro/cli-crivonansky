@@ -129,15 +129,6 @@ PACK = HarnessPackManifest(
             options=(CONFIG_OPTION,),
             default_action="status",
         ),
-        "runs": SubCommand(
-            "",
-            f"{_HANDLERS}.common:list_runs",
-            "Últimas execuções registradas",
-            options=(
-                Option("last", type="int", default=10, metavar="N"),
-                CONFIG_OPTION,
-            ),
-        ),
         "run": SubCommand(
             "<tarefa> [--chave valor ...]",
             f"{_HANDLERS}.common:run_task",

@@ -51,14 +51,6 @@ def list_tasks(pack, args):
     return commands.list_tasks(pack.manifest.NAME, _config(args))
 
 
-def list_runs(pack, args):
-    from commands.complements.harness_core import commands
-
-    return commands.list_runs(
-        pack.manifest.NAME, _config(args), args.get("last", 10)
-    )
-
-
 def render_prompt(pack, args):
     from commands.complements.harness_core import commands
 

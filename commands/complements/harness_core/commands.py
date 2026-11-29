@@ -60,14 +60,6 @@ def _engine(
     )
 
 
-def _yaml_missing() -> str | None:
-    """Mensagem quando PyYAML não está no interpretador atual (protocolo/blocos)."""
-    from .bootstrap import hint, missing
-
-    absent = missing(("yaml",))
-    return hint(absent) if absent else None
-
-
 def run_task(
     pack_id: str,
     config_path: str | None,
@@ -77,16 +69,9 @@ def run_task(
     dry_run: bool = False,
     no_clipboard: bool = False,
 ) -> tuple[bool, dict]:
-    """Executa uma tarefa do catálogo pelo engine."""
-    problem = _yaml_missing()
-    if problem:
-        print(f"[harness] {problem}")
-        return False, {"error": problem}
-
+    """Executa uma tarefa do catálogo pelo engine (sem round-trip de bloco)."""
     if not enabled(pack_id, config_path):
         return _disabled(pack_id)
-
-    import yaml
 
     engine = _engine(
         pack_id,
@@ -95,9 +80,7 @@ def run_task(
         dry_run=dry_run,
         no_clipboard=no_clipboard,
     )
-    block = {"harness": 1, "task": task, "params": params or {}}
-    raw = yaml.safe_dump(block, allow_unicode=True, sort_keys=False)
-    _text, status = engine.handle_block(raw, yes_allowed=True)
+    _text, status = engine.run(task, params or {}, yes=yes, dry_run=dry_run)
     return status == "success", {"status": status}
 
 
@@ -120,22 +103,6 @@ def list_tasks(
         print(f"{spec.name:<14} [{spec.intent:<5}] {spec.description}{marker}")
         count += 1
     return True, {"count": count}
-
-
-def list_runs(
-    pack_id: str, config_path: str | None, last: int = 10
-) -> tuple[bool, dict]:
-    if not enabled(pack_id, config_path):
-        return _disabled(pack_id)
-
-    engine = _engine(pack_id, config_path)
-    records = engine.runs.last(int(last))
-    for record in records:
-        print(
-            f"{record.get('id')}  {record.get('task'):<12} "
-            f"{record.get('status'):<8} {record.get('duration_ms')}ms"
-        )
-    return True, {"count": len(records)}
 
 
 def render_prompt(

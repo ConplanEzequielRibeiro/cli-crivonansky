@@ -214,8 +214,6 @@ def _run_task(config_path_arg: str, task: str, params: dict | None = None) -> Ta
 
         return TaskResult(False, hint(), exit_code=2)
 
-    import yaml
-
     from commands.complements.harness_core.catalog import load_tasks
     from commands.complements.harness_core.engine import HarnessEngine
 
@@ -224,11 +222,10 @@ def _run_task(config_path_arg: str, task: str, params: dict | None = None) -> Ta
         config_path=config_path_arg,
         interactive=False,
         yes=True,
+        sinks=["stdout"],
     )
 
-    block = {"harness": 1, "task": task, "params": params or {}}
-    raw = yaml.safe_dump(block, allow_unicode=True, sort_keys=False)
-    _text, status = engine.handle_block(raw, yes_allowed=True)
+    _text, status = engine.run(task, params or {}, yes=True)
 
     return TaskResult(
         success=status == "success",

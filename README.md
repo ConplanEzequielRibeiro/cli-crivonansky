@@ -183,7 +183,6 @@ TUI). Sem argumentos, abre a TUI normalmente.
 | `ask` | `ask --question "pergunta" [--context map,brief,skeleton,db,code] [--budget TOKENS]` | Monta prompt com contexto e copia para o clipboard |
 | `prompt` | `prompt [--no-clipboard]` | Copia o prompt de instrução do LLM |
 | `tasks` | `tasks` | Lista o catálogo de tarefas |
-| `runs` | `runs [--last N]` | Lista o histórico de execuções |
 | `hooks` | `hooks install\|uninstall\|status` | Gerencia hooks `post-commit`/`post-merge` |
 
 Todos aceitam `--config CAMINHO` (JSON com seção `harness` ou `harness.yaml` legado).
@@ -208,10 +207,10 @@ python crivonansky.py harness config
 python crivonansky.py harness run env:check
 ```
 
-Tarefas de leitura rodam direto; tarefas de escrita pedem confirmação `y/N`. Toda
-execução grava `commands/complements/harness/workspace/runs/<id>/` e gera um bloco
-`crivonansky-result`. A referência completa e o passo a passo para apontar o pack para um
-projeto real estão em `commands/complements/harness/README.md`.
+Tarefas de leitura rodam direto; tarefas de escrita pedem confirmação `y/N`. Cada
+execução gera um bloco `crivonansky-result` e mantém `workspace/runs/<id>/` apenas para
+logs de progresso (sem histórico indexado). A referência completa e o passo a passo para
+apontar o pack para um projeto real estão em `commands/complements/harness/README.md`.
 
 ### Comandos utilitários
 

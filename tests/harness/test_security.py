@@ -43,20 +43,4 @@ def test_audit_ledger_redacts_cpf(tmp_path):
     assert "529.982.247-25" not in text
 
 
-def test_run_index_includes_pack(tmp_path):
-    from commands.complements.harness_core.engine import HarnessEngine
 
-    repo = tmp_path / "repo"
-    repo.mkdir()
-    config = {
-        "workspace": str(tmp_path / "ws"),
-        "legacy": {"repo_path": str(repo)},
-        "output": {"default_sinks": ["stdout"]},
-        "policy": {},
-    }
-    engine = HarnessEngine(config=config, interactive=False, dry_run=True)
-    engine.handle_block("harness: 1\ntask: prompt\nparams: {}\n")
-
-    record = engine.runs.last(1)[0]
-    assert record["pack"] == "all"
-    assert "result_chars" in record

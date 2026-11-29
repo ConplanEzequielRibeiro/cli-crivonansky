@@ -49,7 +49,6 @@ def test_mapping_owns_lifecycle_context_and_reports():
         "config",
         "ask",
         "hooks",
-        "runs",
         "run",
         "tasks",
         "prompt",

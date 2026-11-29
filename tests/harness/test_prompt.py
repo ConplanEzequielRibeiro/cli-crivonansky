@@ -107,7 +107,7 @@ def test_prompt_output_is_a_result_block_copied_to_the_clipboard(tmp_path, monke
         pack="harness",
     )
 
-    text, status = engine.handle_block("harness: 1\ntask: prompt\nparams: {}\n")
+    text, status = engine.run("prompt", {})
 
     assert status == "success"
     assert text.startswith("```crivonansky-result")
@@ -123,7 +123,7 @@ def test_prompt_does_not_touch_the_clipboard_on_its_own(tmp_path, monkeypatch):
         pack="harness",
     )
 
-    text, status = engine.handle_block("harness: 1\ntask: prompt\nparams: {}\n")
+    text, status = engine.run("prompt", {})
 
     assert status == "success"
     assert text.startswith("```crivonansky-result")
