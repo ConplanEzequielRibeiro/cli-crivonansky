@@ -105,14 +105,14 @@ def _from_file(path: str) -> dict:
 
 
 def _from_root_config() -> dict | None:
-    """Seção ``mapper`` (ou ``mapper`` legada) já com o overlay local."""
+    """Seção ``mapper`` (ou ``harness`` legada) já com o overlay local."""
     from core.packs.config import config_path, load_config as load_root
 
     path = str(config_path())
     root = load_root()
     section = root.get("mapper")
     if not isinstance(section, dict):
-        section = root.get("mapper")
+        section = root.get("harness")
     if not isinstance(section, dict):
         return None
     section = dict(section)
