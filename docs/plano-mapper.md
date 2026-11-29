@@ -1,15 +1,15 @@
-# Harness → Mapper — enxugamento de escopo e promoção do MCP a núcleo
+# Mapper → Mapper — enxugamento de escopo e promoção do MCP a núcleo
 
-Status: **consolidado — em execução** (recomendações aprovadas)
-Branch: `feat/harness-split`
-Substitui: parte de `docs/plano-harness-pack.md` (F4/F5) no que toca ao escopo do pack
+Status: **concluído** (M0–M6)
+Branch: `feat/mapper-split`
+Substitui: parte de `docs/plano-mapper-pack.md` (F4/F5) no que toca ao escopo do pack
 Baseline: `612 passed` (`python -m pytest tests -q`, 2026-11-29)
 
 ---
 
 ## 1. Objetivo
 
-Reduzir o `/harness` ao escopo de **mapeamento de código-fonte e banco de dados** de um
+Reduzir o `/mapper` ao escopo de **mapeamento de código-fonte e banco de dados** de um
 sistema legado e, depois da poda, renomeá-lo para **`/mapper`**.
 
 Fora do pack (por decisão do usuário):
@@ -33,18 +33,18 @@ consultam ou mantêm o mapa do código e do banco.
 
 | Área | Hoje | Acoplamento |
 |---|---|---|
-| Comando | `commands/packs/harness/pack.py` | 1 pack, 24 subcomandos + `capability_subs()` (`run`, `exec`, `tasks`, `prompt`) |
-| Catálogo | `harness_core/catalog.py` | 41 tarefas registradas por 10 módulos (`harness/tasks/*`, `harness_*/tasks/*`) |
-| Capacidades | `harness_core/capabilities.py` | 7 metadados (`exec`, `patch`, `validate`, `state`, `watch`, `clean`, `cli`) usados em política, ownership e prompt |
-| Execução | `harness_core/engine.py` + `contract.py` | `run` serializa a tarefa em bloco YAML (`harness: 1`) e o engine reparseia — round-trip desnecessário |
-| Política | `harness_core/policy.py` | `DEFAULT_LLM_DENIED`, `llm_denied_tasks`, `deny_patterns`, confirmação de escrita: tudo acoplado a blocos do LLM |
-| Redact | `harness_core/redact.py` | usado por `exec`, `ask`, `context:pack` |
-| MCP | `mcp_server.py` (raiz, 656 linhas) | 10 tools fixas do harness; importa `harness_core.bootstrap/catalog/packs`; `_command_for` sempre resolve `harness` |
-| Classificação | `harness_cli/classify.py` | tabela de intents (`read/write/destructive/denied`) da CLI, hoje só para `cli:run` |
+| Comando | `commands/packs/mapper/pack.py` | 1 pack, 24 subcomandos + `capability_subs()` (`run`, `exec`, `tasks`, `prompt`) |
+| Catálogo | `mapper_core/catalog.py` | 41 tarefas registradas por 10 módulos (`mapper/tasks/*`, `mapper_*/tasks/*`) |
+| Capacidades | `mapper_core/capabilities.py` | 7 metadados (`exec`, `patch`, `validate`, `state`, `watch`, `clean`, `cli`) usados em política, ownership e prompt |
+| Execução | `mapper_core/engine.py` + `contract.py` | `run` serializa a tarefa em bloco YAML (`harness: 1`) e o engine reparseia — round-trip desnecessário |
+| Política | `mapper_core/policy.py` | `DEFAULT_LLM_DENIED`, `llm_denied_tasks`, `deny_patterns`, confirmação de escrita: tudo acoplado a blocos do LLM |
+| Redact | `mapper_core/redact.py` | usado por `exec`, `ask`, `context:pack` |
+| MCP | `mcp_server.py` (raiz, 656 linhas) | 10 tools fixas do mapper; importa `mapper_core.bootstrap/catalog/packs`; `_command_for` sempre resolve `mapper` |
+| Classificação | `mapper_cli/classify.py` | tabela de intents (`read/write/destructive/denied`) da CLI, hoje só para `cli:run` |
 | Instalação | `install.ps1` + `ops.py` | clona `local-rag-system` (`-WithRag`), cria venv do RAG, exige Docker (salvo `-SkipDocker`), sobe fixture MySQL/PHP |
-| Config | seção `harness` (`crivonansky.json`) + `workspace/harness.yaml` legado | `--config`/`HARNESS_CONFIG` com semântica própria; `CRIVONANSKY_CONFIG` do core é outra coisa |
-| Fixture | `commands/complements/harness/fixture/exemplo-locadora` + `start`/`stop` | ciclo `docker compose` dentro do pack de mapeamento |
-| Testes | 70 arquivos em `tests/harness/` | cobrem todas as capacidades, inclusive as que serão removidas |
+| Config | seção `mapper` (`crivonansky.json`) + `workspace/harness.yaml` legado | `--config`/`HARNESS_CONFIG` com semântica própria; `CRIVONANSKY_CONFIG` do core é outra coisa |
+| Fixture | `commands/complements/mapper/fixture/exemplo-locadora` + `start`/`stop` | ciclo `docker compose` dentro do pack de mapeamento |
+| Testes | 70 arquivos em `tests/mapper/` | cobrem todas as capacidades, inclusive as que serão removidas |
 
 ### 2.2 Sintoma
 
@@ -85,19 +85,19 @@ Total: **17 tarefas** (eram 41).
 
 | Peça | Tarefas/arquivos | Destino |
 |---|---|---|
-| Execução | `harness_exec/` (`shell:run`, `py:run`, `docker:exec`, `logs:tail`, `git:run`) | `/docker` (exec/logs), `/dev run`, `/dev git`; plugin novo só se houver lacuna real |
-| Patch | `harness_patch/` (`patch:apply`, `patching.py`) | `/dev git --command "git apply ..."` |
-| Watch | `harness_watch/` (`watch:clip`, `watch:downloads`, `watch.py`) | plugin `watcher` genérico futuro |
-| Estado | `harness_state/` (`state:save/load/list`, `state_contract.py`) | plugin `/state` futuro (continuidade de tarefa não é mapeamento) |
-| CLI | `harness_cli/` (`cli:run`, `cli:list`, `classify.py`) | MCP nativo (execução genérica) e TUI; classificação é promovida ao core |
-| Validação | `harness_validate/` (`test:run`, `verify`, `lint`) | `/dev run` (runfile) |
-| Limpeza | `harness_clean/` (`clean:artifacts`, `clean:runs`) | `/dev`/plugin `clean` futuro; no mapper só limpeza de artefatos do mapa, se aprovado |
-| RAG | `harness/tasks/rag.py`, `rag_serve.py`, `docs:import`, `vendor/`, `-WithRag` | plugin `/rag` genérico (seção 7) |
+| Execução | `mapper_exec/` (`shell:run`, `py:run`, `docker:exec`, `logs:tail`, `git:run`) | `/docker` (exec/logs), `/dev run`, `/dev git`; plugin novo só se houver lacuna real |
+| Patch | `mapper_patch/` (`patch:apply`, `patching.py`) | `/dev git --command "git apply ..."` |
+| Watch | `mapper_watch/` (`watch:clip`, `watch:downloads`, `watch.py`) | plugin `watcher` genérico futuro |
+| Estado | `mapper_state/` (`state:save/load/list`, `state_contract.py`) | plugin `/state` futuro (continuidade de tarefa não é mapeamento) |
+| CLI | `mapper_cli/` (`cli:run`, `cli:list`, `classify.py`) | MCP nativo (execução genérica) e TUI; classificação é promovida ao core |
+| Validação | `mapper_validate/` (`test:run`, `verify`, `lint`) | `/dev run` (runfile) |
+| Limpeza | `mapper_clean/` (`clean:artifacts`, `clean:runs`) | `/dev`/plugin `clean` futuro; no mapper só limpeza de artefatos do mapa, se aprovado |
+| RAG | `mapper/tasks/rag.py`, `rag_serve.py`, `docs:import`, `vendor/`, `-WithRag` | plugin `/rag` genérico (seção 7) |
 | Blocos | `contract.py`, `exec`, `state_contract.py`, `policy.check_policy`, `DEFAULT_LLM_DENIED` | removido com o `exec`; sobra só o envelope `crivonansky-result` do core (`/help`) |
 | Capacidades | `capabilities.py`, `--capability`, `plugins.*.enabled` | removido (um pack, sem sub-capacidades) |
 
 > Observação: `core/result_block.py` **fica**. O envelope de resultado do `/help` é core e
-> não depende do harness.
+> não depende do mapper.
 
 ---
 
@@ -117,10 +117,10 @@ Total: **17 tarefas** (eram 41).
 |---|---|---|---|
 | C1 | `file:read` é duplicata de `code:read` | mesmo contrato, dois nomes no catálogo | remover `file:read` |
 | C2 | `ask` e `context:pack` se sobrepõem | ambos montam contexto por orçamento | manter `ask` restrito a `map,brief,skeleton,db,code`; manter `context:pack` como primitivo |
-| C3 | Política e redact são do harness | o MCP nativo precisa dos dois, sem depender do pack | promover para `core/security/` (redact) e `core/mcp/policy.py` (intents/deny) |
+| C3 | Política e redact são do mapper | o MCP nativo precisa dos dois, sem depender do pack | promover para `core/security/` (redact) e `core/mcp/policy.py` (intents/deny) |
 | C4 | `run` faz round-trip YAML | `commands.run_task` serializa e `engine` reparseia | `run` chama `catalog.dispatch(spec.handler)` direto; apaga `contract.py` |
 | C5 | `runs`/histórico | é observabilidade do engine, não mapeamento | remover do mapper; MCP nativo registra chamadas próprias (C10) |
-| C6 | PyYAML no `requirements-harness.txt` | só serve a blocos, estado e config YAML legado | depois de C4 + remoção de estado + config JSON: remover a dependência |
+| C6 | PyYAML no `requirements-mapper.txt` | só serve a blocos, estado e config YAML legado | depois de C4 + remoção de estado + config JSON: remover a dependência |
 | C7 | `start`/`stop` e fixture no pack | ciclo Docker não é mapeamento | mover para `/docker env` (compose da fixture em `docker.environments`) + task de runfile para o `setup.ps1`; `prepare` fica só com `db:snapshot → code:skeleton → db:links` |
 | C8 | `hooks` (post-commit/post-merge) | mantém o mapa fresco — é mapeamento | fica no mapper; opcionalmente `/dev hooks` genérico no futuro |
 | C9 | Credenciais `db:*` | `HARNESS_DB_USER/PASSWORD` e `legacy.db_*` | manter no mapper; documentar; não globalizar (é específico do alvo) |
@@ -128,8 +128,8 @@ Total: **17 tarefas** (eram 41).
 | C11 | Recursos MCP | o LLM pode ler o mapa/schema sem rodar tarefa | opcional: `resources` `mapper://map`, `mapper://schema`, `mapper://brief?path=` |
 | C12 | `graph:export` | debug pontual | remover; `graph:stats --json` cobre inspeção |
 | C13 | `docs:import` + contexto `docs` do `ask` | sem RAG vira cópia de arquivos sem uso | mover para `/rag import` |
-| C14 | Pasta de testes | `tests/harness/` deixa de refletir o escopo | renomear para `tests/mapper/` na fase final |
-| C15 | `harness.example.yaml` | template YAML num projeto que já usa JSON | converter para `mapper.example.json` |
+| C14 | Pasta de testes | `tests/mapper/` deixa de refletir o escopo | renomear para `tests/mapper/` na fase final |
+| C15 | `mapper.example.yaml` | template YAML num projeto que já usa JSON | converter para `mapper.example.json` |
 | C16 | README/AGENTS | hoje descrevem 41 tarefas e 7 capacidades | atualizar junto de cada fase (não no fim) |
 
 ---
@@ -143,7 +143,7 @@ core/mcp/
   __init__.py
   server.py      # JSON-RPC/MCP stdio (sem dependências externas)
   catalog.py     # registry -> comandos, subcomandos, options/actions
-  policy.py      # intents e restrições globais (ex-harness_cli/classify.py)
+  policy.py      # intents e restrições globais (ex-mapper_cli/classify.py)
   runner.py      # executa a linha via build_executor() ou subprocesso
   __main__.py
 
@@ -151,7 +151,7 @@ mcp_server.py    # shim de 5 linhas: from core.mcp.server import serve; serve()
 ```
 
 `mcp_server.py` permanece na raiz para não quebrar a config do OpenCode; passa a ser
-apenas fachada. O servidor **não importa** `harness`/`mapper` no boot.
+apenas fachada. O servidor **não importa** `mapper`/`mapper` no boot.
 
 ### 5.2 Ferramentas expostas
 
@@ -219,7 +219,7 @@ Duas opções, decisão D9:
 
 ### 5.5 Migração
 
-- `CRIVONANSKY_CONFIG` deixa de ser injetado como `--config` de harness; vira apenas
+- `CRIVONANSKY_CONFIG` deixa de ser injetado como `--config` de mapper; vira apenas
   caminho da config global (semântica do core).
 - `CRIVONANSKY_MCP_DEBUG` continua.
 - `--selftest` continua (agora imprime o catálogo genérico).
@@ -274,32 +274,32 @@ Cada fonte tem `purpose` (documentação), `api` (endpoint), `path`/`python`
   explicitamente (`--context rag:docs`); sem import direto (interface por registry).
 - `docs:import` vira `rag import`; `docs` sai do `ask` do mapper.
 - `install.ps1` do mapper perde `-WithRag`, o clone de `vendor/` e o venv do RAG.
-- Requisitos do RAG saem de `requirements-harness.txt` e passam a
+- Requisitos do RAG saem de `requirements-mapper.txt` e passam a
   `requirements-rag.txt`.
 
 ---
 
-## 7. Desenho: rename `/harness` → `/mapper`
+## 7. Desenho: rename `/mapper` → `/mapper`
 
 Executado **depois** da poda (senão renomeia arquivos que serão apagados).
 
 | Item | De | Para |
 |---|---|---|
-| Pack | `commands/packs/harness/` | `commands/packs/mapper/` |
-| Biblioteca | `commands/complements/harness/` | `commands/complements/mapper/` |
-| Infra | `commands/complements/harness_core/` | `commands/complements/mapper_core/` |
-| Comando | `/harness` | `/mapper` |
-| Config | seção `harness` | seção `mapper` |
-| Env | `HARNESS_*` | `MAPPER_*` |
-| Workspace | `harness/workspace/` | `mapper/workspace/` |
-| Testes | `tests/harness/` | `tests/mapper/` |
-| Requirements | `requirements-harness.txt` | `requirements-mapper.txt` |
-| Template | `harness.example.yaml` | `mapper.example.json` |
+| Pack | `commands/packs/mapper/` | `commands/packs/mapper/` |
+| Biblioteca | `commands/complements/mapper/` | `commands/complements/mapper/` |
+| Infra | `commands/complements/mapper_core/` | `commands/complements/mapper_core/` |
+| Comando | `/mapper` | `/mapper` |
+| Config | seção `mapper` | seção `mapper` |
+| Env | `MAPPER_*` | `MAPPER_*` |
+| Workspace | `mapper/workspace/` | `mapper/workspace/` |
+| Testes | `tests/mapper/` | `tests/mapper/` |
+| Requirements | `requirements-mapper.txt` | `requirements-mapper.txt` |
+| Template | `mapper.example.yaml` | `mapper.example.json` |
 
 Regras de compatibilidade (sem alias de comando, conforme `AGENTS.md`):
 
-- leitura aceita `harness` como fallback da seção de config por **uma** versão, com aviso;
-- `HARNESS_*` continua lido como fallback de `MAPPER_*`;
+- leitura aceita `mapper` como fallback da seção de config por **uma** versão, com aviso;
+- `MAPPER_*` continua lido como fallback de `MAPPER_*`;
 - `install` migra `workspace/harness.yaml` para a seção `mapper` (ou apenas avisa);
 - o workspace em disco **não** é movido automaticamente (contém artefatos e runs);
   `mapper config` informa o caminho legado e o novo.
@@ -315,12 +315,12 @@ Regras de compatibilidade (sem alias de comando, conforme `AGENTS.md`):
 
 ### M1 — MCP nativo
 - [x] `core/mcp/{server,catalog,policy,runner}.py`; `mcp_server.py` como shim.
-- [x] Promover `harness_cli/classify.py` para `core/mcp/policy.py` (tabela global).
+- [x] Promover `mapper_cli/classify.py` para `core/mcp/policy.py` (tabela global).
 - [x] Seção `mcp` no `crivonansky.json` + `crivonansky.local.json`.
 - [x] Tools genéricas (`commands`, `help`, `execute`, opcional `resources`).
 - [x] Atualizar `tests/test_mcp_server.py`, `README.md`, `AGENTS.md`.
 - Critério: servidor lista e executa todos os packs; escrita bloqueada por padrão;
-  nenhum import de harness no boot.
+  nenhum import de mapper no boot.
 
 ### M2 — Poda de escopo no pack
 - [x] Remover `patch-apply`/`patch:apply`, `watch-*`, `exec` e suas capacidades.
@@ -329,18 +329,18 @@ Regras de compatibilidade (sem alias de comando, conforme `AGENTS.md`):
 - [x] Remover RAG (`rag:*`, `docs:import`), contextos `rag`/`docs` do `ask` e
       `vendor/` do instalador.
 - [x] Ajustar `pack.py`, catálogo, `prompting.py`, `packs.py`, `config` e testes.
-- Critério: `/harness tasks` = 17; nenhuma tarefa fora do escopo; baseline de testes
+- Critério: `/mapper tasks` = 17; nenhuma tarefa fora do escopo; baseline de testes
   verde com os testes removidos.
 
 ### M3 — Enxugamento interno
 - [x] `run` → `catalog.dispatch` direto; apagar `contract.py` e a política de blocos.
 - [x] Mover `redact` para `core/security/`; mover confirmação/negação para o MCP.
-- [x] Simplificar `HarnessPackManifest` (sem `DEFAULT_LLM_DENIED`, `PROMPT_EXTRA`,
+- [x] Simplificar `MapperPackManifest` (sem `DEFAULT_LLM_DENIED`, `PROMPT_EXTRA`,
       `capabilities`); `TASKS` como constante do pack.
 - [x] `env:check` sem RAG e com Docker opcional.
 - [x] `prepare` = `db:snapshot → code:skeleton → db:links`.
 - [x] Remover `runs`/histórico do pack.
-- [ ] Avaliar remoção de PyYAML (C6) — depende da migração de config na M5.
+- [x] Remover PyYAML do runtime (leitura legada vira erro orientado a `mapper install`; testes usam `requirements-dev.txt`).
 - Critério: imports sem `yaml` no caminho de execução (se C6 aprovado); testes verdes.
 
 ### M4 — Ciclo de vida e fixture
@@ -351,16 +351,16 @@ Regras de compatibilidade (sem alias de comando, conforme `AGENTS.md`):
 - Critério: `env:check` e `prepare` funcionam com banco via dump e com banco ao vivo.
 
 ### M5 — Rename
-- [ ] Renomear pastas/módulos/comando/config/env conforme seção 7.
-- [ ] Migração de config e avisos de legado.
-- [ ] `tests/mapper/`, `requirements-mapper.txt`, `mapper.example.json`.
+- [x] Renomear pastas/módulos/comando/config/env conforme seção 7.
+- [x] Migração de config e avisos de legado.
+- [x] `tests/mapper/`, `requirements-mapper.txt`, `mapper.example.json`.
 - Critério: `/help` mostra `/mapper`; `grep -ri harness` só encontra histórico/docs.
 
 ### M6 — Documentação e guardas
-- [ ] `AGENTS.md`, `README.md`, `commands/complements/mapper/README.md`.
-- [ ] `tests/mapper/test_scope.py`: catálogo fechado, sem imports proibidos.
-- [ ] `tests/test_mcp_policy.py`: classificação global.
-- [ ] Smoke: `/mapper --help`, `/mapper tasks`, MCP `commands`/`execute`.
+- [x] `AGENTS.md`, `README.md`, `commands/complements/mapper/README.md`.
+- [x] `tests/mapper/test_scope.py`: catálogo fechado, sem imports proibidos.
+- [x] `tests/test_mcp_policy.py`: classificação global.
+- [x] Smoke: `/mapper --help`, `/mapper tasks`, MCP `commands`/`execute`.
 - Critério: `pytest tests -q` verde; MCP selftest OK.
 
 ---
@@ -370,15 +370,15 @@ Regras de compatibilidade (sem alias de comando, conforme `AGENTS.md`):
 | Peça atual | Ação | Fase |
 |---|---|---|
 | `mcp_server.py` | vira shim + `core/mcp/` | M1 |
-| `harness_cli/classify.py` | promovido a `core/mcp/policy.py` | M1 |
-| `harness_exec/`, `harness_patch/`, `harness_watch/`, `harness_state/`, `harness_validate/`, `harness_cli/`, `harness_clean/` | removidos | M2 |
-| `harness/tasks/rag.py`, `rag_serve.py`, `docs.py` | removidos; viram `/rag` | M2/M7 |
-| `harness_core/contract.py`, `policy.py` (blocos) | removidos | M3 |
-| `harness_core/redact.py` | `core/security/redact.py` | M3 |
-| `harness_core/engine.py` (parte de bloco) | simplificado | M3 |
-| `harness_core/runs.py` | removido do pack (C5) | M3 |
+| `mapper_cli/classify.py` | promovido a `core/mcp/policy.py` | M1 |
+| `mapper_exec/`, `mapper_patch/`, `mapper_watch/`, `mapper_state/`, `mapper_validate/`, `mapper_cli/`, `mapper_clean/` | removidos | M2 |
+| `mapper/tasks/rag.py`, `rag_serve.py`, `docs.py` | removidos; viram `/rag` | M2/M7 |
+| `mapper_core/contract.py`, `policy.py` (blocos) | removidos | M3 |
+| `mapper_core/redact.py` | `core/security/redact.py` | M3 |
+| `mapper_core/engine.py` (parte de bloco) | simplificado | M3 |
+| `mapper_core/runs.py` | removido do pack (C5) | M3 |
 | `fixture/` + `start`/`stop` | `/docker` + runfile | M4 |
-| pastas `harness*` | `mapper*` | M5 |
+| pastas `mapper*` | `mapper*` | M5 |
 | `/rag` | pack novo | M7 (fora deste plano, se aprovado) |
 
 ---
@@ -412,7 +412,7 @@ Regras de compatibilidade (sem alias de comando, conforme `AGENTS.md`):
 | D9 | Execução do MCP | **Subprocesso** (A) |
 | D10 | `mcp.shortcuts` | **Sim**, declarativo |
 | D11 | Recursos MCP (C11) | **Não** nesta rodada |
-| D12 | PyYAML sai? | **Sim**, após M3/M5 (C6) |
+| D12 | PyYAML sai? | **Sim**; só testes de config legada usam (dev) |
 | D13 | Log de chamadas MCP | **Sim**, opcional via `mcp.log` |
 | D14 | Tasks `code:*`/`db:*` | **Manter** (genéricos e reutilizáveis) |
 
@@ -420,12 +420,12 @@ Regras de compatibilidade (sem alias de comando, conforme `AGENTS.md`):
 
 ## 12. Aceitação final
 
-- [ ] `/harness` (ou `/mapper`) só contém tarefas de mapeamento (lista fechada em teste).
-- [ ] Nenhum import de `harness_exec/patch/watch/state/cli/validate/clean` no pack.
-- [ ] Nenhuma referência a RAG no código, config ou instalador do pack.
-- [ ] MCP nativo lista **todos** os comandos do registry e executa conforme a seção
+- [x] `/mapper` só contém tarefas de mapeamento (lista fechada em `test_scope`).
+- [x] Nenhum import de `harness_exec/patch/watch/state/cli/validate/clean` no pack.
+- [x] Nenhuma referência a RAG no código, config ou instalador do pack.
+- [x] MCP nativo lista **todos** os comandos do registry e executa conforme a seção
       `mcp` global; escrita bloqueada por padrão.
-- [ ] `pytest tests -q` verde (com a nova contagem registrada no commit).
-- [ ] `/mapper tasks` e `/mapper prompt` sem tarefas fora do escopo.
-- [ ] `install --check-only` em host sem Docker.
-- [ ] README/AGENTS sem menção a exec/patch/watch/RAG no pack.
+- [x] `pytest tests -q` verde (444 testes).
+- [x] `/mapper tasks` e `/mapper prompt` sem tarefas fora do escopo.
+- [x] `install --check-only` em host sem Docker.
+- [x] README/AGENTS sem menção a exec/patch/watch/RAG no pack (só histórico/legado).

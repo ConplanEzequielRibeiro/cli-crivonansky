@@ -39,16 +39,16 @@ pip install -r requirements.txt
 # extras por área
 pip install -r requirements-web.txt       # /web (convert + capture)
 pip install -r requirements-llm.txt       # /llm send
-pip install -r requirements-harness.txt   # /harness (PyYAML, sqlglot, pyperclip)
+pip install -r requirements-mapper.txt   # /mapper (PyYAML, sqlglot, pyperclip)
 
 # ou tudo de uma vez
 pip install -r requirements-all.txt
 ```
 
 Sem o extra `web`, `/web convert` e `/web capture` respondem com a instrução de
-instalação em vez de estourar `ImportError`. O `/harness` usa o
-`requirements-harness.txt` no interpretador do CLI; o instalador também mantém um venv
-do plugin (`commands/complements/harness/requirements.txt`) como `tools.python`.
+instalação em vez de estourar `ImportError`. O `/mapper` usa o
+`requirements-mapper.txt` no interpretador do CLI; o instalador também mantém um venv
+do plugin (`commands/complements/mapper/requirements.txt`) como `tools.python`.
 
 ## Execução
 
@@ -100,7 +100,7 @@ Opções: `--host` (default `127.0.0.1`), `--port` (default `8000`), `--reload` 
 | `/web` | Páginas web em Markdown: `convert --site <url>` e `capture` (`start`, `capture`, `stop`) |
 | `/dev` | Tasks do runfile (`run`, `watch`, `list`, `init`), `git` e scaffold de packs (`plugin`) |
 | `/llm` | Envia um prompt para um LLM via API do [CapoeiraHost](https://github.com/ezequielrribeiro/capoeira-host) (`send --prompt`) |
-| `/harness` | Pack de **mapeamento** de código-fonte e banco (`code:*`, `db:*`, `context:pack`, `knowledge:verify`, `audit:*`, `graph:stats`), ciclo de vida (`install`, `prepare`, `config`), `ask`, `hooks` e relatórios (`run`, `tasks`, `runs`, `prompt`) |
+| `/mapper` | Pack de **mapeamento** de código-fonte e banco (`code:*`, `db:*`, `context:pack`, `knowledge:verify`, `audit:*`, `graph:stats`), ciclo de vida (`install`, `prepare`, `config`), `ask`, `hooks` e relatórios (`run`, `tasks`, `runs`, `prompt`) |
 
 ### Packs de domínio
 
@@ -161,11 +161,11 @@ a seção `docker.environments` é a única fonte.
 Os nomes antigos `/environment`, `/docker-container-run` e `/container-terminal` foram
 removidos; use a forma `/docker ...`.
 
-### Harness (`/harness`)
+### Mapper (`/mapper`)
 
-O `/harness` é o pack de **mapeamento** de código-fonte e banco de dados. A biblioteca e
-o runtime ficam em `commands/complements/harness{,_core}/` (venv, dependências, fixture,
-workspace e `harness.yaml` próprios); a porta de entrada é `commands/packs/harness/`.
+O `/mapper` é o pack de **mapeamento** de código-fonte e banco de dados. A biblioteca e
+o runtime ficam em `commands/complements/mapper{,_core}/` (venv, dependências, fixture,
+workspace e `mapper.yaml` próprios); a porta de entrada é `commands/packs/mapper/`.
 Execução, patch, monitores, estado, validação e RAG **não** fazem parte do pack: use
 `/docker`, `/dev`, `/dev git` e o MCP nativo. O RAG ganhará um plugin `/rag` próprio.
 
@@ -174,7 +174,7 @@ TUI). Sem argumentos, abre a TUI normalmente.
 
 | Subcomando | Uso | O que faz |
 |---|---|---|
-| `install` | `install [--force] [--skip-docker] [--check-only] [--python CAMINHO]` | Valida pré-requisitos, cria o venv e grava a seção `harness` em `crivonansky.local.json` |
+| `install` | `install [--force] [--skip-docker] [--check-only] [--python CAMINHO]` | Valida pré-requisitos, cria o venv e grava a seção `mapper` em `crivonansky.local.json` |
 | `prepare` | `prepare [--full]` | Executa `db:snapshot` → `code:skeleton` → `db:links` |
 | `config` | `config` | Mostra plugin, config, workspace, fixture, venv e perfil de stack |
 | `run` | `run <task> [--chave valor ...] [--yes] [--dry-run]` | Executa uma tarefa do catálogo |
@@ -183,33 +183,34 @@ TUI). Sem argumentos, abre a TUI normalmente.
 | `tasks` | `tasks` | Lista o catálogo de tarefas |
 | `hooks` | `hooks install\|uninstall\|status` | Gerencia hooks `post-commit`/`post-merge` |
 
-Todos aceitam `--config CAMINHO` (JSON com seção `harness` ou `harness.yaml` legado).
-`HARNESS_DB_USER` / `HARNESS_DB_PASSWORD` alimentam as tarefas `db:*`.
+Todos aceitam `--config CAMINHO` (JSON com seção `mapper` ou `harness.yaml` legado).
+`MAPPER_DB_USER` / `MAPPER_DB_PASSWORD` alimentam as tarefas `db:*` (`HARNESS_DB_*`
+continua aceito como fallback legado).
 
 Exemplos:
 
 ```powershell
 # ciclo completo
-python crivonansky.py harness install
-python crivonansky.py harness prepare   # banco via dump ou já no ar
+python crivonansky.py mapper install
+python crivonansky.py mapper prepare   # banco via dump ou já no ar
 
 # fixture de exemplo (opcional, fora do pack)
 python crivonansky.py dev run --task fixture_setup
 python crivonansky.py docker env stop --env exemplo-locadora
 
 # uso do catálogo
-python crivonansky.py harness run db:schema --table tb_veiculos
-python crivonansky.py harness ask --question "como funciona o aluguel?" --context map,code
+python crivonansky.py mapper run db:schema --table tb_veiculos
+python crivonansky.py mapper ask --question "como funciona o aluguel?" --context map,code
 
 # diagnóstico
-python crivonansky.py harness config
-python crivonansky.py harness run env:check
+python crivonansky.py mapper config
+python crivonansky.py mapper run env:check
 ```
 
 Tarefas de leitura rodam direto; tarefas de escrita pedem confirmação `y/N`. Cada
 execução gera um bloco `crivonansky-result` e mantém `workspace/runs/<id>/` apenas para
 logs de progresso (sem histórico indexado). A referência completa e o passo a passo para
-apontar o pack para um projeto real estão em `commands/complements/harness/README.md`.
+apontar o pack para um projeto real estão em `commands/complements/mapper/README.md`.
 
 ### Comandos utilitários
 
@@ -269,7 +270,7 @@ crivonansky/
 ├── commands/              # Comandos
 │   ├── help.py
 │   └── packs/             # Um comando por domínio
-│       ├── harness/       # /harness (mapeamento de código e banco)
+│       ├── mapper/       # /mapper (mapeamento de código e banco)
 │       ├── desktop/       # /desktop apps|task|metrics
 │       ├── docker/        # /docker env|exec|shell|logs
 │       ├── db/            # /db tools
@@ -281,7 +282,7 @@ crivonansky/
 │   ├── db_tools_plugin/
 │   ├── load_app_plugin/
 │   ├── work_analysis.py
-│   └── harness/           # Plugin autocontido (install, fixture, workspace)
+│   └── mapper/           # Plugin autocontido (install, fixture, workspace)
 ├── tui_app.py             # Interface TUI (Textual)
 ├── tui_log.py             # Widget de output (wrap, reflow, busca, export)
 ├── tui_logo.py            # Arte em caracteres do banner inicial
@@ -289,12 +290,12 @@ crivonansky/
 ├── api.ps1                # Launcher da API (ativa o .venv)
 ├── crivonansky.py         # Entry point
 ├── runfile.py             # Tasks do usuário (opcional)
-├── crivonansky.json       # Estrutura da config dos packs e do harness (versionada)
+├── crivonansky.json       # Estrutura da config dos packs e do mapper (versionada)
 ├── crivonansky.local.json # Dados da máquina (gitignored)
 ├── requirements.txt       # Base
 ├── requirements-web.txt   # Extra /web
 ├── requirements-llm.txt   # Extra /llm
-├── requirements-harness.txt # Extra /harness (no interpretador do CLI)
+├── requirements-mapper.txt # Extra /mapper (no interpretador do CLI)
 ├── requirements-all.txt   # Base + extras
 └── requirements-dev.txt   # Base + extras + pytest
 ```
@@ -374,7 +375,7 @@ O Crivonansky expõe uma API REST (FastAPI) que executa os mesmos comandos da TU
 | `POST /execute` | Executa uma linha de comando |
 
 `/help` monta a lista de comandos com o texto de ajuda de cada plugin e devolve no mesmo
-envelope das tarefas do harness (bloco `crivonansky-result`), copiado para o clipboard.
+envelope das tarefas do mapper (bloco `crivonansky-result`), copiado para o clipboard.
 Sem clipboard disponível o bloco continua sendo impresso normalmente.
 
 ### Executando comandos

@@ -186,7 +186,7 @@ def test_manifest_rejects_subcommand_without_schema():
 
 def _passthrough_manifest():
     return PackManifest(
-        COMMAND="harness",
+        COMMAND="mapper",
         DESCRIPTION="x",
         SUBS={
             "run": SubCommand(
@@ -206,7 +206,7 @@ def test_passthrough_receives_raw_argv(calls):
 
     assert ok is True
     assert data == {"raw": ["code:search", "--pattern", "foo"]}
-    assert calls == [("harness", ["code:search", "--pattern", "foo"])]
+    assert calls == [("mapper", ["code:search", "--pattern", "foo"])]
 
 
 def test_passthrough_help_uses_the_free_usage(capsys):
@@ -216,7 +216,7 @@ def test_passthrough_help_uses_the_free_usage(capsys):
 
     out = capsys.readouterr().out
     assert ok is True and data == {"help": True}
-    assert "/harness run <tarefa> [--chave valor ...]" in out
+    assert "/mapper run <tarefa> [--chave valor ...]" in out
     assert "Executa uma tarefa" in out
 
 

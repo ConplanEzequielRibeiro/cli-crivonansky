@@ -1,7 +1,7 @@
 """Configuração única dos packs: ``crivonansky.json`` + overlay local.
 
-JSON puro (stdlib) para não adicionar PyYAML ao CLI base; o ``harness.yaml`` é
-específico do plugin do harness e continua isolado no venv dele.
+JSON puro (stdlib) para não adicionar PyYAML ao CLI base; o ``mapper.yaml`` é
+específico do plugin do mapper e continua isolado no venv dele.
 
 Precedência: ``path`` explícito → ``CRIVONANSKY_CONFIG`` → ``crivonansky.json``
 na raiz do projeto. O overlay ``crivonansky.local.json`` (não versionado) é

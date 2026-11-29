@@ -24,7 +24,7 @@ class SubCommand:
 
     ``passthrough`` entrega a ``argv`` crua ao handler, sem schema: é o escape
     hatch para packs cujo catálogo de parâmetros é dinâmico (ex.: tarefas do
-    harness). Nesse modo ``usage`` é obrigatório e não há ``options``/``actions``.
+    mapper). Nesse modo ``usage`` é obrigatório e não há ``options``/``actions``.
     """
 
     usage: str

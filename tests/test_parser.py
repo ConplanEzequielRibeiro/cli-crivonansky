@@ -9,29 +9,29 @@ from core.parser import CommandParser
 
 def test_quoted_question_is_one_argument():
     name, args = CommandParser.parse(
-        '/harness ask --question "como funciona o aluguel?"'
+        '/mapper ask --question "como funciona o aluguel?"'
     )
 
-    assert name == "/harness"
+    assert name == "/mapper"
     assert args == ["ask", "--question", "como funciona o aluguel?"]
 
 
 def test_single_quotes_are_stripped():
     name, args = CommandParser.parse(
-        "/harness ask --question 'cadastro de cliente'"
+        "/mapper ask --question 'cadastro de cliente'"
     )
 
-    assert name == "/harness"
+    assert name == "/mapper"
     assert args == ["ask", "--question", "cadastro de cliente"]
 
 
 @pytest.mark.skipif(os.name != "nt", reason="caminhos do Windows")
 def test_windows_backslashes_are_preserved():
-    path = r"C:\projetos\harness-configs\meu-legado.yaml"
+    path = r"C:\projetos\mapper-configs\meu-legado.yaml"
 
-    name, args = CommandParser.parse(f"/harness --config {path} clean-artifacts")
+    name, args = CommandParser.parse(f"/mapper --config {path} clean-artifacts")
 
-    assert name == "/harness"
+    assert name == "/mapper"
     assert path in args
 
 

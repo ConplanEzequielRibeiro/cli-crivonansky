@@ -374,16 +374,16 @@ class MyCLIApp(App):
         self._write_banner()
         self.input.focus()
 
-        self._harness_engine = None
+        self._mapper_engine = None
         try:
-            from commands.complements.harness_core import engine as harness_engine
+            from commands.complements.mapper_core import engine as mapper_engine
 
-            self._harness_engine = harness_engine
-            harness_engine.set_confirm_handler(self._confirm_harness)
-        except Exception:  # noqa: BLE001 - harness opcional
-            self._harness_engine = None
+            self._mapper_engine = mapper_engine
+            mapper_engine.set_confirm_handler(self._confirm_mapper)
+        except Exception:  # noqa: BLE001 - mapper opcional
+            self._mapper_engine = None
 
-    def _confirm_harness(self, task: str, params: dict, preview: str | None = None) -> bool:
+    def _confirm_mapper(self, task: str, params: dict, preview: str | None = None) -> bool:
         """Chamado da worker thread: mostra a confirmação e espera a resposta."""
         done = threading.Event()
         answer = {"value": False}
@@ -407,8 +407,8 @@ class MyCLIApp(App):
         return answer["value"]
 
     def on_unmount(self):
-        if getattr(self, "_harness_engine", None) is not None:
-            self._harness_engine.set_confirm_handler(None)
+        if getattr(self, "_mapper_engine", None) is not None:
+            self._mapper_engine.set_confirm_handler(None)
         self._stop_spinner()
         self._stop_status_reset()
         self._write_history()
@@ -765,11 +765,11 @@ class MyCLIApp(App):
     def _run_command(self, command: str) -> None:
         sink = None
         try:
-            from commands.complements.harness_core import progress as harness_progress
+            from commands.complements.mapper_core import progress as mapper_progress
 
-            sink = harness_progress
+            sink = mapper_progress
             sink.set_sink(self._write_progress)
-        except Exception:  # noqa: BLE001 - o harness pode não estar instalado
+        except Exception:  # noqa: BLE001 - o mapper pode não estar instalado
             sink = None
 
         started = time.perf_counter()
@@ -792,7 +792,7 @@ class MyCLIApp(App):
             pass
 
     def _write_progress(self, line: str) -> None:
-        """Chamado do worker thread pelo módulo de progresso do harness.
+        """Chamado do worker thread pelo módulo de progresso do mapper.
 
         O texto é escapado para preservar prefixos literais como ``[db:links]``
         (sem escape, o Rich os interpretaria como marcação e os removeria).

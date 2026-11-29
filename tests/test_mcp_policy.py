@@ -12,12 +12,12 @@ def test_builtin_reads_and_writes():
     assert classify("/docker", ["env", "list"], {}).intent == "read"
     assert classify("/docker", ["env", "start", "dev"], {}).intent == "write"
     assert classify("/docker", ["logs", "php"], {}).intent == "read"
-    assert classify("/harness", ["run", "code:search"], {}).intent == "read"
-    assert classify("/harness", ["run", "code:skeleton"], {}).intent == "read"
-    assert classify("/harness", ["run", "db:links"], {}).intent == "read"
-    assert classify("/harness", ["install"], {}).intent == "write"
-    assert classify("/harness", ["prepare"], {}).intent == "write"
-    assert classify("/harness", ["run", "audit:removal"], {}).intent == "write"
+    assert classify("/mapper", ["run", "code:search"], {}).intent == "read"
+    assert classify("/mapper", ["run", "code:skeleton"], {}).intent == "read"
+    assert classify("/mapper", ["run", "db:links"], {}).intent == "read"
+    assert classify("/mapper", ["install"], {}).intent == "write"
+    assert classify("/mapper", ["prepare"], {}).intent == "write"
+    assert classify("/mapper", ["run", "audit:removal"], {}).intent == "write"
     assert classify("/mapper", ["run", "code:brief"], {}).intent == "read"
 
 

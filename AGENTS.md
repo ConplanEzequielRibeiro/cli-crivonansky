@@ -12,7 +12,7 @@
 - **`core/`** — framework: `Command` (ABC), `CommandRegistry`, `CLIContext`, `CommandParser` (uses `shlex`), `CommandExecutor` (captures stdout via `io.StringIO`), `load_commands` (dynamic import via `importlib`), and `result_block` (the `crivonansky-result` envelope + clipboard used by `/help`).
 - **`core/run/`** — task runner subsystem (gulp.js-style). `task`, `src`, `dest`, `series`, `parallel`, `watch`, `cmd`. Loads `runfile.py` dynamically. See dedicated section below.
 - **`commands/`** — plugins auto-discovered by `loader.py`. Any `.py` file with a class inheriting `Command` is loaded.
-- **`commands/complements/`** — internal dependencies of plugins (not auto-discovered): `task_plugin/`, `db_tools_plugin/`, `work_analysis.py`, and `harness/` (self-contained mapping plugin with its own `.venv`, `workspace/` and `fixture/`).
+- **`commands/complements/`** — internal dependencies of plugins (not auto-discovered): `task_plugin/`, `db_tools_plugin/`, `work_analysis.py`, and `mapper/` (self-contained mapping plugin with its own `.venv`, `workspace/` and `fixture/`).
 - **`core/packs/`** — pack infrastructure: `manifest.py` (`PackManifest`/`SubCommand`), `dispatch.py` (`PackCommand`), `registry.py` (discovers `commands/packs/*/pack.py`) and `config.py` (`crivonansky.json` + `crivonansky.local.json`, stdlib JSON). Shared helpers in `helpers/` (`proc.py`: PowerShell/Docker; `markdown.py`: HTML→Markdown). One command per domain, handlers imported lazily.
 - **TUI** (`tui_app.py` + `tui_log.py` + `tui_logo.py`) — Textual app. Built-in commands `/clear` and `/quit` are handled in TUI, not as plugins. No `on_mount`, `tui_logo.banner()` é escrito no log como texto inicial (arte em caracteres do boneco com cigarro escorado no nome estilizado — versão compacta em telas estreitas — seguida da dica de `/help`); o cabeçalho exibe só o título. Dropdown on `/` key (with descriptions and `Tab` completion), history with `↑`/`↓` (persisted via `platformdirs`; override with `CRIVONANSKY_HISTORY`). A barra de comando é um `TextArea` com quebra automática de linha (`Enter` envia, `Tab` completa); o histórico abre do último comando digitado para o primeiro. `WrappingRichLog` wraps at the panel width, re-renders on resize (reflow), pauses auto-scroll on wheel-up and adds search (`Ctrl+F`), save (`Ctrl+S`), end (`F2`), wrap toggle (`F4`) and clear (`Ctrl+L`). Output export honors `CRIVONANSKY_OUTPUT_DIR`.
 - **Config files** (root JSON): `crivonansky.json` is the packs' single config (via `core/packs/config.py`), with the optional non-versioned overlay `crivonansky.local.json`.
@@ -28,14 +28,15 @@
 | `/web` | `commands/packs/web/pack.py` | Páginas web em Markdown: `convert --site <url>` e `capture start\|capture\|stop`. Handlers em `handlers/` |
 | `/dev` | `commands/packs/dev/pack.py` | Tasks do runfile (`run`, `watch`, `list`, `init`), `git` e scaffold de packs (`plugin`) |
 | `/llm` | `commands/packs/llm/pack.py` | Envia prompt para o CapoeiraHost (`send --prompt`) |
-| `/harness` | `commands/packs/harness/pack.py` | Pack único de **mapeamento** (`code:*`, `db:*`, `context:pack`, `knowledge:verify`, `audit:*`, `graph:stats`) + lifecycle (`install`, `prepare`, `config`), `ask`, `hooks` e relatórios. Biblioteca em `commands/complements/harness{,_core}/` |
+| `/mapper` | `commands/packs/mapper/pack.py` | Pack único de **mapeamento** (`code:*`, `db:*`, `context:pack`, `knowledge:verify`, `audit:*`, `graph:stats`) + lifecycle (`install`, `prepare`, `config`), `ask`, `hooks` e relatórios. Biblioteca em `commands/complements/mapper{,_core}/` |
 
-## Harness plugin (`/harness`)
+## Mapper plugin (`/mapper`)
 
-The harness keeps a self-contained runtime under `commands/complements/harness/` (its
-own `.venv/`, `workspace/` with `harness.yaml`, `knowledge/`, `runs/`, and
-`fixture/exemplo-locadora/`). The single entry point is
-`commands/packs/harness/pack.py`; it is a **single pack**, with no capabilities.
+The mapper keeps a self-contained runtime under `commands/complements/mapper/` (its
+own `.venv/`, `workspace/` with `mapper.yaml` — `harness.yaml` legado ainda é lido —,
+`knowledge/`, `runs/` para logs de progresso, e `fixture/exemplo-locadora/`). O ponto
+de entrada é
+`commands/packs/mapper/pack.py`; it is a **single pack**, with no capabilities.
 
 Escopo: apenas mapeamento de código-fonte e banco de dados. Execução, patch, monitores,
 estado, validação e RAG **não** pertencem a este pack (use `/docker`, `/dev`,
@@ -47,52 +48,52 @@ Code navigation is **JIT** (`code:search`/`read`/`outline`/`symbol` over a light
 | File | Responsibility |
 |---|---|
 | `mcp_server.py` (raiz) | Fachada fina do MCP nativo; a implementação vive em `core/mcp/` (`server`, `catalog`, `policy`, `runner`) e expõe todos os comandos por `commands`/`help`/`execute`, com restrições globais na seção `mcp` e escrita bloqueada por padrão |
-| `commands/packs/harness/pack.py` + `handlers/` | Entrada do `/harness`: `HarnessPackManifest`, lifecycle, `ask`, `hooks` e subcomandos comuns |
-| `commands/complements/harness_core/pack_manifest.py` | `HarnessPackManifest` (TASKS + loader; só constantes, sem PyYAML) |
-| `commands/complements/harness_core/commands.py` | Implementação de `run`/`tasks`/`prompt`, sem despacho |
-| `commands/complements/harness_core/cli.py` | Fachada de compatibilidade: `execute()` delega ao `PackCommand` |
-| `commands/complements/harness_core/packs.py` | Descoberta via `core.packs.registry.discover()` e mapa `tarefa -> dono` |
-| `commands/complements/harness/ops.py` | `install`, `prepare`, `config` (fixture via `/dev run --task fixture_setup` e `/docker env`) |
-| `commands/complements/harness/install.ps1` | Installs the plugin: creates the venv, installs `requirements.txt`, installs `requirements-harness.txt` into the CLI interpreter and writes the `harness` section to `crivonansky.local.json` |
-| `commands/complements/harness_core/bootstrap.py` | Checks PyYAML/pyperclip/sqlglot in the current interpreter and returns a pip hint; **never** mutates `sys.path` |
-| `commands/complements/harness_core/config.py` | Loads the `harness:` section of `crivonansky.json` (precedence: `--config` → `HARNESS_CONFIG` → `crivonansky.json` → legacy `workspace/harness.yaml`) and resolves relative paths |
-| `commands/complements/harness_core/engine.py`, `contract.py`, `policy.py`, `formatter.py`, `sinks.py`, `runs.py` | Contract execution, policy, result envelope, sinks and run history |
-| `commands/complements/harness_core/task_types.py` | `TaskResult`/`TaskContext`/`TaskSpec` (nunca nomear de `types.py`) |
-| `commands/complements/harness_core/progress.py` | Progresso ao vivo das tarefas longas (sink da TUI, stderr, log) |
-| `commands/complements/harness/filters.py` | Recorte compartilhado de diretórios/arquivos do repositório legado |
-| `commands/complements/harness/profiles.py` | Perfis de stack (`legacy.stack`): extensões, linguagens, imports e dialeto SQL |
-| `commands/complements/harness/astsym.py` | Símbolos (ast-grep + fallback regex/chaves) para o esqueleto e o `db:links` |
-| `core/security/redact.py` | Sanitização de saída (LGPD/segredos); `harness_core/redact.py` é só um reexport de compatibilidade |
-| `commands/complements/harness/asking.py` | Montagem do `ask`: mapa e orçamento de tokens |
-| `commands/complements/harness/tasks/` | Catálogo do pack de mapeamento (`code:*`, `db:*`, `context:pack`, `knowledge:verify`, `audit:*`, `graph:stats`, `env:check`, `prompt`) |
-| `commands/complements/harness/manifest.py` | Manifesto de frescor (`knowledge/manifest.json`) e `knowledge:verify` |
-| `commands/complements/harness/graphdb.py` | Store SQLite (`graph.sqlite`), cache incremental e consultas de impacto |
-| `commands/complements/harness/briefing.py` | Montagem do `code:brief` (âncora, impacto, budget, omissões) |
-| `commands/complements/harness/audit.py` | Ledger de remoção/migração e verificação fail-closed |
-| `commands/complements/harness/evals.py` | 5 tarefas-ouro e métricas do brief (`runs/evals/`) |
-| `commands/complements/harness/scripts/` | `eval_brief.py` (M5) e `benchmark.py` (X.2) |
-| `commands/complements/harness_core/` | Infra compartilhada: contrato, engine, política, config, runs, redact, `paths.py` e `packs.py` |
+| `commands/packs/mapper/pack.py` + `handlers/` | Entrada do `/mapper`: `MapperPackManifest`, lifecycle, `ask`, `hooks` e subcomandos comuns |
+| `commands/complements/mapper_core/pack_manifest.py` | `MapperPackManifest` (TASKS + loader; só constantes, sem PyYAML) |
+| `commands/complements/mapper_core/commands.py` | Implementação de `run`/`tasks`/`prompt`, sem despacho |
+| `commands/complements/mapper_core/cli.py` | Fachada de compatibilidade: `execute()` delega ao `PackCommand` |
+| `commands/complements/mapper_core/packs.py` | Descoberta via `core.packs.registry.discover()` e mapa `tarefa -> dono` |
+| `commands/complements/mapper/ops.py` | `install`, `prepare`, `config` (fixture via `/dev run --task fixture_setup` e `/docker env`) |
+| `commands/complements/mapper/install.ps1` | Installs the plugin: creates the venv, installs `requirements.txt`, installs `requirements-mapper.txt` into the CLI interpreter and writes the `mapper` section to `crivonansky.local.json` |
+| `commands/complements/mapper_core/bootstrap.py` | Checks PyYAML/pyperclip/sqlglot in the current interpreter and returns a pip hint; **never** mutates `sys.path` |
+| `commands/complements/mapper_core/config.py` | Loads the `mapper:` section of `crivonansky.json` (precedence: `--config` → `MAPPER_CONFIG`/`HARNESS_CONFIG` → `crivonansky.json` → legacy `workspace/mapper.yaml`/`harness.yaml`) and resolves relative paths |
+| `commands/complements/mapper_core/engine.py`, `formatter.py`, `sinks.py` | Execução direta das tarefas (sem contrato de blocos), envelope de resultado e sinks |
+| `commands/complements/mapper_core/task_types.py` | `TaskResult`/`TaskContext`/`TaskSpec` (nunca nomear de `types.py`) |
+| `commands/complements/mapper_core/progress.py` | Progresso ao vivo das tarefas longas (sink da TUI, stderr, log) |
+| `commands/complements/mapper/filters.py` | Recorte compartilhado de diretórios/arquivos do repositório legado |
+| `commands/complements/mapper/profiles.py` | Perfis de stack (`legacy.stack`): extensões, linguagens, imports e dialeto SQL |
+| `commands/complements/mapper/astsym.py` | Símbolos (ast-grep + fallback regex/chaves) para o esqueleto e o `db:links` |
+| `core/security/redact.py` | Sanitização de saída (LGPD/segredos); `mapper_core/redact.py` é só um reexport de compatibilidade |
+| `commands/complements/mapper/asking.py` | Montagem do `ask`: mapa e orçamento de tokens |
+| `commands/complements/mapper/tasks/` | Catálogo do pack de mapeamento (`code:*`, `db:*`, `context:pack`, `knowledge:verify`, `audit:*`, `graph:stats`, `env:check`, `prompt`) |
+| `commands/complements/mapper/manifest.py` | Manifesto de frescor (`knowledge/manifest.json`) e `knowledge:verify` |
+| `commands/complements/mapper/graphdb.py` | Store SQLite (`graph.sqlite`), cache incremental e consultas de impacto |
+| `commands/complements/mapper/briefing.py` | Montagem do `code:brief` (âncora, impacto, budget, omissões) |
+| `commands/complements/mapper/audit.py` | Ledger de remoção/migração e verificação fail-closed |
+| `commands/complements/mapper/evals.py` | 5 tarefas-ouro e métricas do brief (`runs/evals/`) |
+| `commands/complements/mapper/scripts/` | `eval_brief.py` (M5) e `benchmark.py` (X.2) |
+| `commands/complements/mapper_core/` | Infra compartilhada: engine, config, formatter, sinks, redact, `args.py`, `paths.py` e `packs.py` |
 
 Lifecycle subcommands:
 
 ```text
-/harness install [--force] [--skip-docker] [--check-only] [--python CAMINHO]
-/harness prepare [--full]
-/harness config
+/mapper install [--force] [--skip-docker] [--check-only] [--python CAMINHO]
+/mapper prepare [--full]
+/mapper config
 ```
 
 Contract subcommands:
 
 ```text
-/harness run <task> [--chave valor ...] [--yes] [--dry-run]
-/harness ask --question "pergunta" [--context map,brief,skeleton,db,code] [--budget TOKENS]
-/harness prompt | tasks | run env:check
-/harness hooks install|uninstall|status
+/mapper run <task> [--chave valor ...] [--yes] [--dry-run]
+/mapper ask --question "pergunta" [--context map,brief,skeleton,db,code] [--budget TOKENS]
+/mapper prompt | tasks | run env:check
+/mapper hooks install|uninstall|status
 ```
 
 Notes:
 
-- Só `/harness` é registrado; não há capacidades nem `--capability`.
+- Só `/mapper` é registrado; não há capacidades nem `--capability`.
 - `prepare` runs `db:snapshot` → `code:skeleton` → `db:links`. The skeleton must run
   before `db:links` so the `symbol` field of the links can be resolved. O banco vem de
   `legacy.schema_dump` ou de um MySQL já no ar; o pack não sobe/derruba contêineres.
@@ -119,24 +120,24 @@ Notes:
   the same policy.
 - Patch application is **not** part of the pack: use `/dev git` (`git apply`). Execution
   uses `/docker` and `/dev`. Watch/state/validation/clean/RAG are out of scope.
-- `commands/packs/harness/pack.py` e `commands/complements/harness_core/pack_manifest.py`
+- `commands/packs/mapper/pack.py` e `commands/complements/mapper_core/pack_manifest.py`
   must remain importable **without** PyYAML/sqlglot: `discover()` os importa no boot.
-  So that `/harness install` works on a bare host venv, keep heavy imports inside methods.
-- Harness runtime deps live in `requirements-harness.txt` at the root (CLI interpreter);
-  `commands/complements/harness/requirements.txt` is the plugin venv used by `tools.python`.
+  So that `/mapper install` works on a bare host venv, keep heavy imports inside methods.
+- Mapper runtime deps live in `requirements-mapper.txt` at the root (CLI interpreter);
+  `commands/complements/mapper/requirements.txt` is the plugin venv used by `tools.python`.
   Do not add them to the root `requirements.txt`. `bootstrap.ensure_deps()` only checks —
   it never inserts site-packages into `sys.path`.
-- **Never name a harness module after a stdlib module.** The plugin had a `types.py`
-  that shadowed the stdlib `types` whenever the harness folder landed on `sys.path`
+- **Never name a mapper module after a stdlib module.** The plugin had a `types.py`
+  that shadowed the stdlib `types` whenever the mapper folder landed on `sys.path`
   (pip/venv subprocesses, running from the folder) and broke installs; it is now
-  `task_types.py`. `tests/harness/test_package_layout.py` guards this.
+  `task_types.py`. `tests/mapper/test_package_layout.py` guards this.
 - Long tasks (`db:links`, `install`) report progress through
-  `harness/progress.py` (sink for the TUI, `stderr` on the CLI, `<run_dir>/progress.log`);
-  `HARNESS_PROGRESS=off|log|stderr|auto` controls the channel. The TUI runs commands in a
+  `mapper/progress.py` (sink for the TUI, `stderr` on the CLI, `<run_dir>/progress.log`);
+  `MAPPER_PROGRESS=off|log|stderr|auto` controls the channel. The TUI runs commands in a
   worker so it stays responsive.
-- `run.ps1` forwards `@args` to `crivonansky.py`, so `.\run.ps1 harness ...` works.
-- Harness tests: `python -m pytest tests/harness -q` (host venv or the plugin `.venv`).
-- Full reference: `commands/complements/harness/README.md`.
+- `run.ps1` forwards `@args` to `crivonansky.py`, so `.\run.ps1 mapper ...` works.
+- Mapper tests: `python -m pytest tests/mapper -q` (host venv or the plugin `.venv`).
+- Full reference: `commands/complements/mapper/README.md`.
 
 ## REST API (`api_server.py`)
 
@@ -222,17 +223,17 @@ def rebuild():
 
 - **Plugin naming**: kebab-case for command name (`name = "my-command"`), snake_case for filename (`my_command.py`), PascalCase + `Command` suffix for class (`MyCommandCommand`).
 - **Plugin discovery**: any `.py` in `commands/` with a class inheriting `Command` (not `Command` itself) is auto-loaded. Subdirs like `commands/complements/` are NOT auto-discovered; `commands/packs/*/pack.py` is discovered separately by `core/packs/registry.py`.
-- **New commands are packs, not loose plugins**: `commands/*.py` is frozen (`help.py` is the only loose plugin). Create `commands/packs/<nome>/{pack.py,handlers/*.py}`; `pack.py` exposes `PACK = PackManifest(...)` and handlers implement `def run(pack, args) -> (bool, dict | None)`. The harness follows the same rule: `/harness` is a single pack in `commands/packs/harness/`, with the library in `commands/complements/harness{,_core}/`.
+- **New commands are packs, not loose plugins**: `commands/*.py` is frozen (`help.py` is the only loose plugin). Create `commands/packs/<nome>/{pack.py,handlers/*.py}`; `pack.py` exposes `PACK = PackManifest(...)` and handlers implement `def run(pack, args) -> (bool, dict | None)`. The mapper follows the same rule: `/mapper` is a single pack in `commands/packs/mapper/`, with the library in `commands/complements/mapper{,_core}/`.
 - **Pack attributes**: `owns_help = True` makes the dispatcher own `--help` (per-subcommand help). Old command names were **removed** (no alias window): scripts and runfiles must use the pack form (`/docker env`, `/dev run`, `/desktop apps`).
-- **Config files**: packs read the single `crivonansky.json` via `core/packs/config.py` (env `CRIVONANSKY_CONFIG`, overlay `crivonansky.local.json`, gitignored). There is no legacy fallback for `docker.environments`, `desktop.workspaces`, `desktop.metrics_file` and `desktop.apps` — they live only there. The harness uses the `harness:` section of the same file (install writes it to the local overlay); `workspace/harness.yaml` is still read as a legacy fallback when that section is absent.
+- **Config files**: packs read the single `crivonansky.json` via `core/packs/config.py` (env `CRIVONANSKY_CONFIG`, overlay `crivonansky.local.json`, gitignored). There is no legacy fallback for `docker.environments`, `desktop.workspaces`, `desktop.metrics_file` and `desktop.apps` — they live only there. The mapper uses the `mapper:` section of the same file (install writes it to the local overlay); `workspace/harness.yaml` is still read as a legacy fallback when that section is absent.
 - **`--help` / `-h`**: intercepted by `CommandExecutor` before `execute()` unless `command.owns_help` is true (packs handle it themselves). Plugins override `help_text` class attribute to customize.
 - **`execute` return contract**: every `execute(args)` must `return (sucesso: bool, dados: dict | None)`. `True` = success, `False` = failure; `dados` is an optional dict with developer-defined info. No code path may return `None` (the executor defensively treats `None` as `(True, None)`). The executor stores the tuple in `executor.last_result` for programmatic use.
-- **Parameters**: every parameter is named (`--option value` or `--option=value`); the only positional token is the action/verb (`env start`, `task report`) or the harness task. Kebab-case on the command line, snake_case in the dict. Booleans accept `--flag`, `--no-flag` and `--flag=false`. `--option=value` is required when the value starts with `--`. Schema in `SubCommand.options`/`actions`; validation and typed coercion in `core/packs/args.py`. Harness task parameters are declared in `TaskSpec.required`/`optional` and parsed by `commands/complements/harness_core/args.py`; the `run` subcommand uses `SubCommand(passthrough=True)` and receives the raw argv.
-- **`parse_args` (legacy)**: `Command.parse_args` still exists but pack handlers must not use it — the dispatcher validates and hands an `Args` object to `run(pack, parsed)`. `tests/test_packs_contract.py` guards this. `passthrough=True` is the only exception: the handler gets `list[str]` and calls the central parser of that catalog (`harness_core/args.py`), never `Command.parse_args`.
+- **Parameters**: every parameter is named (`--option value` or `--option=value`); the only positional token is the action/verb (`env start`, `task report`) or the mapper task. Kebab-case on the command line, snake_case in the dict. Booleans accept `--flag`, `--no-flag` and `--flag=false`. `--option=value` is required when the value starts with `--`. Schema in `SubCommand.options`/`actions`; validation and typed coercion in `core/packs/args.py`. Mapper task parameters are declared in `TaskSpec.required`/`optional` and parsed by `commands/complements/mapper_core/args.py`; the `run` subcommand uses `SubCommand(passthrough=True)` and receives the raw argv.
+- **`parse_args` (legacy)**: `Command.parse_args` still exists but pack handlers must not use it — the dispatcher validates and hands an `Args` object to `run(pack, parsed)`. `tests/test_packs_contract.py` guards this. `passthrough=True` is the only exception: the handler gets `list[str]` and calls the central parser of that catalog (`mapper_core/args.py`), never `Command.parse_args`.
 - **Errors**: validation failures return `(False, {"error", "kind", "usage", ...})` (`kind` = `missing_required`, `missing_value`, `invalid_value`, `unknown_option`, `invalid_action`, `unexpected_argument`).
 - **Output**: commands use `print()` — stdout is captured by `CommandExecutor` via `io.StringIO` and displayed in the TUI's `WrappingRichLog` (automatic line wrapping; no horizontal scroll).
 - **Error display**: use `print("[red]...[/red]")` — Rich markup is rendered by the TUI.
-- **Progress lines**: the harness progress sink writes through `tui_app._write_progress`, which escapes Rich markup so literal prefixes like `[db:links]` survive. Do not interpolate raw bracket text into Rich markup elsewhere in the TUI.
+- **Progress lines**: the mapper progress sink writes through `tui_app._write_progress`, which escapes Rich markup so literal prefixes like `[db:links]` survive. Do not interpolate raw bracket text into Rich markup elsewhere in the TUI.
 
 ## Windows-specific
 
@@ -244,7 +245,7 @@ def rebuild():
 
 ## Testing
 
-- Run the automated tests with `.venv\Scripts\python.exe -m pytest tests -q` (harness + command + TUI tests).
+- Run the automated tests with `.venv\Scripts\python.exe -m pytest tests -q` (mapper + command + TUI tests).
 - Packs have dedicated coverage: `tests/test_packs_dispatch.py`, `tests/test_packs_loader.py`, `tests/test_packs_config.py`, `tests/test_packs_commands.py`, `tests/test_packs_docker_db.py` and `tests/test_packs_desktop.py`.
 - TUI tests (`tests/test_tui.py`) run headless via `App.run_test` inside `asyncio.run` (no `pytest-asyncio` dependency) and cover wrapping, reflow, search, history and status.
 - Validation is manual: `python crivonansky.py` then type commands.
@@ -254,5 +255,5 @@ def rebuild():
 
 | File | Used by |
 |---|---|
-| `crivonansky.json` | Config única dos packs (`docker.environments`, `desktop.workspaces`, `desktop.metrics_file`, `desktop.apps`, `harness`, ...); env `CRIVONANSKY_CONFIG` |
+| `crivonansky.json` | Config única dos packs (`docker.environments`, `desktop.workspaces`, `desktop.metrics_file`, `desktop.apps`, `mapper`, ...); env `CRIVONANSKY_CONFIG` |
 | `crivonansky.local.json` | Overlay local (gitignored) — paths/valores da máquina, merge profundo sobre o base |

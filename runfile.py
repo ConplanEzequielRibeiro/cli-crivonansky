@@ -9,7 +9,7 @@ FIXTURE_DIR = (
     Path(__file__).resolve().parent
     / "commands"
     / "complements"
-    / "harness"
+    / "mapper"
     / "fixture"
     / "exemplo-locadora"
 )

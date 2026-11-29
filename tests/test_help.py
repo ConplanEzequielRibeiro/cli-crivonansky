@@ -22,8 +22,8 @@ class _FakeCommand(Command):
 def _registry():
     registry = CommandRegistry()
     registry.register(
-        "harness",
-        _FakeCommand("harness", "Mapeamento", "Uso: /harness\nLista o mapa."),
+        "mapper",
+        _FakeCommand("mapper", "Mapeamento", "Uso: /mapper\nLista o mapa."),
     )
     registry.register("task", _FakeCommand("task", "Tarefas", "Uso: /task start"))
     return registry
@@ -57,8 +57,8 @@ def test_help_lists_every_command_with_its_help_text(monkeypatch, capsys):
     assert "status: success" in printed
     assert "summary: \"ajuda de 2 comando(s)\"" in printed
     assert "Comandos disponíveis (2):" in printed
-    assert "/harness - Mapeamento" in printed
-    assert "Uso: /harness" in printed
+    assert "/mapper - Mapeamento" in printed
+    assert "Uso: /mapper" in printed
     assert "Lista o mapa." in printed
     assert "/task - Tarefas" in printed
     assert "Uso: /task start" in printed
@@ -74,7 +74,7 @@ def test_help_keeps_details_indented_for_the_block(monkeypatch, capsys):
 
     details = [line for line in printed.splitlines() if line.startswith("  ")]
     assert "  Comandos disponíveis (2):" in details
-    assert "  Uso: /harness" in details
+    assert "  Uso: /mapper" in details
 
 
 def test_help_without_clipboard_still_returns_the_block(monkeypatch, capsys):

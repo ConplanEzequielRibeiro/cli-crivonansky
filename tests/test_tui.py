@@ -412,14 +412,14 @@ def test_header_becomes_compact_on_narrow_terminals(tmp_path, monkeypatch):
 
 
 class ConfirmExecutor:
-    """Executor que passa pela confirmação global do harness."""
+    """Executor que passa pela confirmação global do mapper."""
 
     def __init__(self):
         self.registry = FakeRegistry()
         self.last_result = (True, None)
 
     def execute(self, command):
-        from commands.complements.harness_core.engine import get_confirm_handler
+        from commands.complements.mapper_core.engine import get_confirm_handler
 
         handler = get_confirm_handler()
         if handler is None:
@@ -430,7 +430,7 @@ class ConfirmExecutor:
         return "confirmado" if answer else "cancelado"
 
 
-def test_harness_confirmation_yes(tmp_path, monkeypatch):
+def test_mapper_confirmation_yes(tmp_path, monkeypatch):
     monkeypatch.setenv("CRIVONANSKY_HISTORY", str(tmp_path / "history.json"))
     monkeypatch.setenv("CRIVONANSKY_OUTPUT_DIR", str(tmp_path / "out"))
     executor = ConfirmExecutor()
@@ -438,7 +438,7 @@ def test_harness_confirmation_yes(tmp_path, monkeypatch):
 
     async def scenario():
         async with app.run_test(size=(100, 30)) as pilot:
-            app.input.text = "/harness clean-artifacts"
+            app.input.text = "/mapper clean-artifacts"
             await pilot.press("enter")
             await pilot.pause()
 
@@ -451,7 +451,7 @@ def test_harness_confirmation_yes(tmp_path, monkeypatch):
     asyncio.run(scenario())
 
 
-def test_harness_confirmation_no(tmp_path, monkeypatch):
+def test_mapper_confirmation_no(tmp_path, monkeypatch):
     monkeypatch.setenv("CRIVONANSKY_HISTORY", str(tmp_path / "history.json"))
     monkeypatch.setenv("CRIVONANSKY_OUTPUT_DIR", str(tmp_path / "out"))
     executor = ConfirmExecutor()
@@ -459,7 +459,7 @@ def test_harness_confirmation_no(tmp_path, monkeypatch):
 
     async def scenario():
         async with app.run_test(size=(100, 30)) as pilot:
-            app.input.text = "/harness clean-artifacts"
+            app.input.text = "/mapper clean-artifacts"
             await pilot.press("enter")
             await pilot.pause()
 

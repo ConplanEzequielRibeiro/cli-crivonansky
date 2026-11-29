@@ -86,7 +86,7 @@ BUILTIN = {
         "default": "denied",
         "reason": f"envia o conteúdo a outro LLM; {_RELEASE_HINT}",
     },
-    "/harness": {
+    "/mapper": {
         "default": "write",
         "read_when": [*_READ_RUNS, "tasks", "prompt", "runs", "config", "ask", "hooks status"],
     },

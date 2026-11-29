@@ -1,15 +1,16 @@
 """Bloco ``crivonansky-result`` para comandos do core.
 
-Espelha o envelope de ``harness_core.formatter`` para que comandos fora do
-harness (ex.: ``/help``) tenham a mesma saída das tarefas: bloco
+Espelha o envelope de ``mapper_core.formatter`` para que comandos fora do
+mapper (ex.: ``/help``) tenham a mesma saída das tarefas: bloco
 ``crivonansky-result`` impresso e copiado para o clipboard. Não importa o
-harness de propósito — o CLI precisa funcionar sem PyYAML/sqlglot instalados.
+mapper de propósito — o CLI precisa funcionar sem PyYAML/sqlglot instalados.
 """
 
 import json
 import uuid
 
-# Mesmo limite usado pelo harness para o texto que vai ao clipboard.
+# Mesmo limite usado pelo mapper para o texto que vai ao clipboard.
+# O campo ``harness: 1`` é o protocolo do envelope (mantido por compatibilidade).
 MAX_CHARS = 12000
 DEFAULT_HINT = "use `/<comando> --help` para o detalhe"
 

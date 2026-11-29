@@ -1,0 +1,7 @@
+# Dependências do mapper no interpretador que roda o CLI.
+# Instale com: pip install -r requirements-mapper.txt
+# (o /mapper install também instala este arquivo no venv do host).
+pyperclip>=1.8
+sqlglot>=30.0
+# Opcional: símbolos precisos via ast-grep. Sem ela o mapper cai para regex.
+# ast-grep-py>=0.38

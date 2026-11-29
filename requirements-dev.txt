@@ -1,3 +1,5 @@
 # Ambiente de desenvolvimento/testes.
 -r requirements-all.txt
 pytest>=8.0
+# Usado apenas pelos testes que escrevem configurações legadas em YAML.
+pyyaml>=6.0

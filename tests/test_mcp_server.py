@@ -65,7 +65,7 @@ def test_commands_lists_packs_with_subcommands(monkeypatch):
 
     assert is_error is False
     assert "/docker" in text
-    assert "/harness" in text
+    assert "/mapper" in text
     assert "env" in text
 
 
@@ -110,13 +110,13 @@ def test_execute_read_task_runs_and_forwards_parameters(monkeypatch):
     monkeypatch.setattr(mcp_server.runner, "invoke", fake_invoke)
 
     text, is_error = mcp_server.tool_execute(
-        {"command": "/harness run code:search --pattern=alugar"}
+        {"command": "/mapper run code:search --pattern=alugar"}
     )
 
     assert (text, is_error) == ("ok", False)
     # `run` é passthrough: aceita --no-clipboard; leitura não recebe --yes.
     assert captured["argv"] == [
-        "harness",
+        "mapper",
         "run",
         "code:search",
         "--pattern=alugar",
@@ -135,7 +135,7 @@ def test_execute_write_passes_yes_when_enabled(monkeypatch):
     monkeypatch.setattr(mcp_server.runner, "invoke", fake_invoke)
 
     text, is_error = mcp_server.tool_execute(
-        {"command": "/harness run audit:removal --target=tb_x"}
+        {"command": "/mapper run audit:removal --target=tb_x"}
     )
 
     assert (text, is_error) == ("ok", False)
@@ -167,7 +167,7 @@ def test_execute_applies_deny_patterns(monkeypatch):
     monkeypatch.setattr(mcp_server, "_config", lambda: _config(deny_patterns=[r"--force"]))
 
     text, is_error = mcp_server.tool_execute(
-        {"command": "/harness run code:search --pattern=--force"}
+        {"command": "/mapper run code:search --pattern=--force"}
     )
 
     assert is_error is True
@@ -231,7 +231,7 @@ def test_parameter_object_is_converted_to_flags(monkeypatch):
 
     mcp_server.tool_execute(
         {
-            "command": "/harness run code:skeleton",
+            "command": "/mapper run code:skeleton",
             "params": {"level": "map", "split_map": True},
         }
     )
@@ -244,7 +244,7 @@ def test_shortcuts_are_exposed_as_tools(monkeypatch):
     config = _config(
         shortcuts={
             "brief": {
-                "command": "/harness run code:brief",
+                "command": "/mapper run code:brief",
                 "params": {"path": "str"},
                 "description": "Brief de um path",
             }

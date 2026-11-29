@@ -1,8 +1,0 @@
-# Dependências do harness no interpretador que roda o CLI.
-# Instale com: pip install -r requirements-harness.txt
-# (o /harness install também instala este arquivo no venv do host).
-pyyaml>=6.0
-pyperclip>=1.8
-sqlglot>=30.0
-# Opcional: símbolos precisos via ast-grep. Sem ela o harness cai para regex.
-# ast-grep-py>=0.38

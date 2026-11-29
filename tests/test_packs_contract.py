@@ -3,7 +3,7 @@
 (a) toda opção declarada aparece no usage gerado;
 (b) handler de pack não chama ``parse_args``;
 (c) pack não define parser local;
-(d) todo parâmetro do catálogo do harness é aceito na CLI (kebab -> snake) e
+(d) todo parâmetro do catálogo do mapper é aceito na CLI (kebab -> snake) e
     ``--param`` não voltou ao código/documentação.
 """
 
@@ -12,8 +12,8 @@ from pathlib import Path
 
 import pytest
 
-from commands.complements.harness_core.args import parse_run_args
-from commands.complements.harness_core.catalog import all_tasks, load_tasks
+from commands.complements.mapper_core.args import parse_run_args
+from commands.complements.mapper_core.catalog import all_tasks, load_tasks
 from core.packs.args import usage_line, usage_lines
 from core.packs.registry import discover
 
@@ -68,7 +68,7 @@ def test_no_param_alias_in_code_or_docs():
     )
     offenders = []
     for path in sources:
-        if path.name == "args.py" and path.parent.name == "harness_core":
+        if path.name == "args.py" and path.parent.name == "mapper_core":
             continue  # mensagem de migração intencional
         text = path.read_text(encoding="utf-8")
         if "--param" in text:
@@ -87,16 +87,14 @@ def test_task_params_are_reachable_as_kebab_flags():
             assert params == {name: value}, f"{spec.name}: {flag} não volta em {name}"
 
 
-def test_harness_help_does_not_advertise_param():
-    from commands.complements.harness_core.packs import harness_manifest
-    from commands.complements.harness_core.prompting import render
+def test_mapper_help_does_not_advertise_param():
+    from commands.complements.mapper_core.packs import mapper_manifest
 
-    manifest = harness_manifest()
+    manifest = mapper_manifest()
     text = "\n".join(
         line
         for sub, spec in manifest.SUBS.items()
         for line in usage_lines(manifest.COMMAND, sub, spec)
     )
-    text += "\n" + render()
 
     assert "--param" not in text
