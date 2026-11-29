@@ -7,12 +7,11 @@ e devolve um bloco `crivonansky-result` (no terminal e no clipboard).
 A troca com o LLM é **manual**: você copia o bloco do chat, cola na TUI (ou usa
 `exec --clip`) e copia o resultado de volta.
 
-> **Migração (D5/D6):** o `/harness` agora é só **mapeamento**. Execução, patch,
-> validação, estado, monitores e limpeza estão em `/harness-exec`,
-> `/harness-patch`, `/harness-validate`, `/harness-state`, `/harness-watch` e
-> `/harness-clean`. `/harness run <task>` **não** encaminha mais para outro pack
-> (`compat.forward_legacy: false`); ligue a chave apenas como rollback temporário.
-> `plugins.<pack>.enabled=false` desliga um pack.
+> **Migração (F4):** o `/harness` é o **único** comando do harness. Execução, patch,
+> validação, estado, monitores, limpeza e CLI são capacidades internas escopadas por
+> `--capability` (`exec`, `patch`, `validate`, `state`, `watch`, `clean`, `cli`).
+> `plugins.<capacidade>.enabled=false` (ou `plugins.harness.capabilities.<capacidade>.enabled=false`)
+> desliga a capacidade.
 
 ## Estratégia: busca JIT, não ingestão vetorial
 
@@ -72,8 +71,7 @@ Para adicionar uma linguagem: registre extensão/kinds em `profiles.py`
 ```text
 commands/
 ├── packs/
-│   ├── harness/                 # entrada /harness (pack.py + handlers/)
-│   └── harness_*/               # /harness-exec|patch|validate|state|watch|clean|cli
+│   └── harness/                 # única entrada /harness (pack.py + handlers/)
 └── complements/
     ├── harness/                 # biblioteca de mapeamento + lifecycle/workspace/fixture
     │   ├── install.ps1          # instalador (venv + config; RAG opcional)
@@ -88,13 +86,13 @@ commands/
                                  # commands.py, pack_manifest.py e packs.py
 ```
 
-Cada comando é um pack descoberto por `core.packs.registry.discover()`: o `pack.py` expõe
-um `HarnessPackManifest` (subclasse de `PackManifest`) com `NAME`, `TASKS`,
-`DEFAULT_LLM_DENIED`, `LOAD_TASKS` e `PROMPT_EXTRA`. O `run` usa
+O único comando é descoberto por `core.packs.registry.discover()`: o
+`commands/packs/harness/pack.py` expõe um `HarnessPackManifest` (subclasse de
+`PackManifest`) com `NAME`, `TASKS`, `DEFAULT_LLM_DENIED` e `LOAD_TASKS`. O `run` usa
 `SubCommand(passthrough=True)` porque o catálogo de 41 tarefas é dinâmico; lifecycle,
-`exec`, `ask`, `tasks`, `runs`, `prompt` e `env-check` têm schema tipado. O
-`harness_core/packs.py` resolve o dono de cada tarefa via `discover()`, sem importar
-handlers.
+`ask`, `exec`, `tasks`, `runs`, `prompt` e os atalhos têm schema tipado. As capacidades
+(`exec`, `patch`, ...) são metadados em `harness_core/capabilities.py`; `harness_core/packs.py`
+resolve o dono de cada tarefa sem importar handlers.
 
 O `install.ps1` cria o venv do plugin, instala `requirements.txt` e gera
 `workspace/harness.yaml` com caminhos absolutos. O `harness_core/bootstrap.py` adiciona
@@ -180,9 +178,10 @@ só sobe com `--rag`; sem Docker, use `--no-docker` (no-op sem `--rag`).
 
 Opção global: `--config CAMINHO` (ou a variável `HARNESS_CONFIG`).
 
-Os packs de capacidade repetem o mesmo contrato (`run`, `exec`, `tasks`, `prompt`) e
-acrescentam atalhos: `/harness-state save|load|list`, `/harness-watch clip|downloads`,
-`/harness-clean artifacts|runs`, `/harness-patch apply` e `/harness-cli list`.
+As capacidades repetem o mesmo contrato (`run`, `exec`, `tasks`, `prompt`, sempre com
+`--capability`) e acrescentam atalhos: `/harness state-save|state-load|state-list`,
+`/harness watch-clip|watch-downloads`, `/harness clean-artifacts|clean-runs`,
+`/harness patch-apply` e `/harness cli-list`.
 
 ### `exec`
 
@@ -324,30 +323,30 @@ workspace/knowledge/
 | `cli:list` | read | Lista os comandos da CLI e a classificação de cada um |
 | `prompt` | read | Prompt do LLM com o catálogo vivo (tarefas/parâmetros/negações atuais), no bloco result copiado para o clipboard |
 
-## Donos das tarefas (packs)
+## Donos das tarefas (capacidades)
 
-Cada tarefa tem um único dono; o comando correspondente é o que a executa. Os
-manifestos ficam em `commands/packs/<pack>/pack.py` e `harness_core/packs.py` resolve
-o dono via `discover()`, sem importar handlers.
+Cada tarefa tem um único dono. Depois do F4 todos executam em `/harness`; as capacidades
+ficam em `commands/complements/harness_core/capabilities.py` e `harness_core/packs.py`
+resolve o dono sem importar handlers.
 
-| Pack | Comando | Tarefas |
+| Capacidade | `--capability` | Tarefas |
 |---|---|---|
-| `harness` | `/harness` | `code:*` (6), `db:*` (4), `docs:import`, `rag:*` (3), `context:pack`, `file:read`, `knowledge:verify`, `audit:*` (2), `graph:*` (2) |
-| `harness_exec` | `/harness-exec` | `shell:run`, `py:run`, `docker:exec`, `logs:tail`, `git:run` |
-| `harness_patch` | `/harness-patch` | `patch:apply` |
-| `harness_validate` | `/harness-validate` | `test:run`, `verify`, `lint` |
-| `harness_state` | `/harness-state` | `state:save`, `state:load`, `state:list` |
-| `harness_watch` | `/harness-watch` | `watch:clip`, `watch:downloads` |
-| `harness_clean` | `/harness-clean` | `clean:artifacts`, `clean:runs` |
-| `harness_cli` | `/harness-cli` | `cli:run`, `cli:list` |
+| `harness` | — (padrão) | `code:*` (6), `db:*` (4), `docs:import`, `rag:*` (3), `context:pack`, `file:read`, `knowledge:verify`, `audit:*` (2), `graph:*` (2) |
+| `harness_exec` | `exec` | `shell:run`, `py:run`, `docker:exec`, `logs:tail`, `git:run` |
+| `harness_patch` | `patch` | `patch:apply` |
+| `harness_validate` | `validate` | `test:run`, `verify`, `lint` |
+| `harness_state` | `state` | `state:save`, `state:load`, `state:list` |
+| `harness_watch` | `watch` | `watch:clip`, `watch:downloads` |
+| `harness_clean` | `clean` | `clean:artifacts`, `clean:runs` |
+| `harness_cli` | `cli` | `cli:run`, `cli:list` |
 | `core` | todos | `env:check`, `prompt` |
 
 Tarefas `write` pedem confirmação. Blocos vindos do LLM nunca aceitam `--yes` e **não
 executam** `shell:run`, `py:run` e `docker:exec` (só o usuário, pela linha de comando;
-configurável em `policy.llm_denied_tasks` / `policy.llm_allowed_tasks`). Cada pack
-também declara os próprios padrões (`DEFAULT_LLM_DENIED`; o `/harness-exec` nega ainda
+configurável em `policy.llm_denied_tasks` / `policy.llm_allowed_tasks`). Cada capacidade
+também declara os próprios padrões (`DEFAULT_LLM_DENIED`; a capacidade `exec` nega ainda
 `git:run`): quando `policy.llm_denied_tasks` existe no `harness.yaml`, inclusive vazia,
-ela **substitui** a lista do pack; `llm_allowed_tasks`, se definida, vence as duas. As
+ela **substitui** a lista da capacidade; `llm_allowed_tasks`, se definida, vence as duas. As
 tarefas liberadas continuam pedindo confirmação. `env:check` e `/harness config` mostram
 a lista efetiva por pack e as tarefas que a configuração deixou de negar (ex.:
 `llm_denied_tasks: [shell:run]` libera `py:run`, `docker:exec`, `git:run` e `watch:*`);
@@ -600,14 +599,14 @@ Variáveis aceitas: `CRIVONANSKY_PYTHON`, `CRIVONANSKY_CLI`, `CRIVONANSKY_CWD`,
 
 ## Comandos da CLI (`cli:run`)
 
-O pack `harness_cli` (`/harness-cli`) executa comandos da CLI do Crivonansky por bloco,
-pelo mesmo pipeline das demais tarefas: política, confirmação `y/N`, redact, truncamento,
-registro em `runs/` e `crivonansky-result`.
+A capacidade `cli` executa comandos da CLI do Crivonansky por bloco, pelo mesmo pipeline
+das demais tarefas: política, confirmação `y/N`, redact, truncamento, registro em `runs/`
+e `crivonansky-result`.
 
 ```text
-/harness-cli run cli:run --command "/help"
-/harness-cli run cli:run --command "/db tools --install dump.sql" --allow_destructive true
-/harness-cli list [--filter TEXTO]
+/harness run cli:run --command "/help"
+/harness run cli:run --command "/db tools --install dump.sql" --allow_destructive true
+/harness cli-list [--filter TEXTO]
 ```
 
 ```crivonansky
@@ -676,8 +675,9 @@ Classes inválidas viram `write`.
   volta como `timeout`. Como os comandos usam `print()`, uma execução abandonada pode
   deixar o stdout redirecionado até concluir; em timeout recorrente, reinicie a CLI.
 - **Sem `cwd`.** O comando roda no diretório atual da CLI.
-- **`exec` por pack.** `/harness-cli exec` executa só as tarefas do pack e as de `core`.
-  Para misturar `cli:run` com outras tarefas num mesmo bloco, use `watch:clip`, que roteia
+- **`exec` por capacidade.** `/harness exec --capability cli` executa só as tarefas
+  daquela capacidade e as de `core`. Para misturar `cli:run` com outras tarefas num mesmo
+  bloco, use `watch:clip`, que roteia
   qualquer pack.
 - Comandos que abrem janelas ou esperam entrada (`/desktop apps`, `/desktop task`,
   `/web capture`, `/docker shell`) não devem ser liberados: travam o worker da TUI.
@@ -764,8 +764,8 @@ Campos relevantes:
 | `watch.downloads_path` / `watch.patch_branch` | `watch:downloads` | Pasta monitorada (padrão: Downloads do usuário) e branch usada nos patches |
 | `watch.max_blocks` | `watch:clip` | Quantidade de blocos por mensagem do clipboard (padrão 0 = todos; `max_blocks_per_message` vale para `exec`) |
 | `policy.redact.*` | todas as saídas | `enabled`, `patterns`, `columns`, `secrets`, `apply_to`, `keep_raw_log` |
-| `policy.llm_denied_tasks` / `llm_allowed_tasks` | blocos do LLM | Padrão nega `shell:run`, `py:run`, `docker:exec` (e `git:run` no `/harness-exec`); `llm_denied_tasks`, quando definida (mesmo `[]`), substitui a lista do pack |
-| `plugins.cli.enabled` | `/harness-cli` | Liga/desliga o pack de comandos da CLI (padrão: ligado) |
+| `policy.llm_denied_tasks` / `llm_allowed_tasks` | blocos do LLM | Padrão nega `shell:run`, `py:run`, `docker:exec` (e `git:run` na capacidade `exec`); `llm_denied_tasks`, quando definida (mesmo `[]`), substitui a lista da capacidade |
+| `plugins.<capacidade>.enabled` | capacidades | Liga/desliga `exec`, `patch`, `validate`, `state`, `watch`, `clean` ou `cli` (padrão: ligado); aceita também `plugins.harness.capabilities.<cap>.enabled` |
 | `cli.timeout` / `max_timeout` | `cli:run` | Prazo padrão (120 s) e teto (600 s) em segundos |
 | `cli.default_intent` | `cli:run` | Intent de comando sem classificação: `write` (padrão), `destructive` ou `denied`; `read` é ignorado |
 | `cli.failure_data_status` | `cli:run` | Valores de `dados["status"]` tratados como falha (ex.: `[incompativel]`) |

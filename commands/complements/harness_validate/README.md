@@ -1,20 +1,17 @@
 # harness_validate
 
-Comando: `/harness-validate`
+Capacidade de `/harness` (`--capability validate`).
 
 Validação: pipelines test:run, verify e lint
 
 ## Uso
 
 ```text
-/harness-validate tasks
-/harness-validate runs [--last N]
-/harness-validate prompt
-/harness-validate run <tarefa> [--chave valor ...] [--yes] [--dry-run]
-/harness-validate exec --clip | --file F | --stdin [--yes] [--dry-run]
+/harness tasks --capability validate
+/harness prompt --capability validate
+/harness run <tarefa> [--chave valor ...] [--yes] [--dry-run]
+/harness exec --capability validate --clip | --file F | --stdin [--yes] [--dry-run]
 ```
-
-Atalhos: (nenhum).
 
 ## Tarefas
 
@@ -22,11 +19,12 @@ Atalhos: (nenhum).
 - `verify`
 - `lint`
 
-Tarefas de core disponíveis em qualquer comando: `env:check`, `prompt`.
+Tarefas de core dispon?veis em qualquer comando: `env:check`, `prompt`.
 
-## Política
+## Pol?tica
 
-Blocos vindos do LLM não executam: (nenhuma).
+Blocos vindos do LLM n?o executam: (nenhuma).
 
-`plugins.validate.enabled=false` desabilita o comando. O workspace,
-venv e `harness.yaml` são compartilhados com o pack de mapeamento.
+`plugins.validate.enabled=false` (ou `plugins.harness.capabilities.validate.enabled=false`)
+desabilita a capacidade. O workspace, venv e `harness.yaml` s?o compartilhados pelo
+`/harness`.

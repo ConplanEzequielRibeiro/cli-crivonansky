@@ -1,1 +1,1 @@
-"""Pack harness_cli do harness."""
+"""Capacidade cli do harness (tarefas do /harness)."""

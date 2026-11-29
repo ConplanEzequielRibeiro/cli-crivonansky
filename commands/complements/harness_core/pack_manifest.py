@@ -14,6 +14,8 @@ from typing import Callable
 from core.packs.args import Option
 from core.packs.manifest import PackManifest, SubCommand
 
+from .capabilities import KEYS
+
 HANDLERS = "commands.packs.harness.handlers"
 COMMON = f"{HANDLERS}.common"
 
@@ -21,6 +23,12 @@ CONFIG_OPTION = Option("config", metavar="caminho", help="harness.yaml alternati
 YES_OPTION = Option("yes", type="bool", help="Aprova escritas sem perguntar")
 DRY_RUN_OPTION = Option("dry-run", type="bool", help="Simula sem executar")
 NO_CLIPBOARD_OPTION = Option("no-clipboard", type="bool", help="Não copia o resultado")
+CAPABILITY_OPTION = Option(
+    "capability",
+    choices=KEYS,
+    metavar="nome",
+    help="Escopa a operação a uma capacidade (exec, patch, ...)",
+)
 
 
 @dataclass(frozen=True)
@@ -68,6 +76,7 @@ def capability_subs() -> dict[str, SubCommand]:
                 YES_OPTION,
                 DRY_RUN_OPTION,
                 NO_CLIPBOARD_OPTION,
+                CAPABILITY_OPTION,
                 CONFIG_OPTION,
             ),
         ),
@@ -75,12 +84,12 @@ def capability_subs() -> dict[str, SubCommand]:
             "",
             f"{COMMON}:list_tasks",
             description="Lista as tarefas do pack e as de core",
-            options=(CONFIG_OPTION,),
+            options=(CAPABILITY_OPTION, CONFIG_OPTION),
         ),
         "prompt": SubCommand(
             "",
             f"{COMMON}:render_prompt",
             description="Prompt do pack para o LLM",
-            options=(NO_CLIPBOARD_OPTION, CONFIG_OPTION),
+            options=(CAPABILITY_OPTION, NO_CLIPBOARD_OPTION, CONFIG_OPTION),
         ),
     }

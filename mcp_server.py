@@ -207,7 +207,7 @@ def _invoke(argv: list[str], stdin_text: str | None = None, command: str = "harn
 # Ferramentas
 # ---------------------------------------------------------------------------
 def _command_for(task: str) -> str:
-    """Comando dono da tarefa (harness, harness-exec, ...)."""
+    """Comando dono da tarefa (``harness``; depois do F4 a família é toda ``/harness``)."""
     try:
         if ROOT not in sys.path:
             sys.path.insert(0, ROOT)

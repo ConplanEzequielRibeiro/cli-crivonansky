@@ -1,31 +1,23 @@
-"""Guardas da promoção do harness a packs (F3).
+"""Guardas da promoção do harness a um pack único (F4).
 
-- não existe mais comando solto em ``commands/harness*.py``;
-- os 8 packs são descobertos pelo registry do core;
-- ``run`` é ``passthrough`` e os packs de capacidade compartilham o contrato;
-- o atalho ``clean runs`` e o histórico ``history`` convivem.
+- não existe comando solto em ``commands/harness*.py``;
+- só ``/harness`` é descoberto; as capacidades são metadados;
+- ``run`` é ``passthrough``; ``--capability`` escopa exec/tasks/prompt;
+- o mapa de donos continua cobrindo as 41 tarefas + core.
 """
 
 import os
 
+from commands.complements.harness_core import packs
+from commands.complements.harness_core.capabilities import CAPABILITIES
 from commands.complements.harness_core.pack_manifest import HarnessPackManifest
-from commands.complements.harness_core.packs import manifests, owner_map
 from core.packs.registry import discover
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 COMMANDS = os.path.join(ROOT, "commands")
 
-PACK_IDS = {
-    "harness",
-    "harness_exec",
-    "harness_patch",
-    "harness_validate",
-    "harness_state",
-    "harness_watch",
-    "harness_clean",
-    "harness_cli",
-}
-CAPABILITY = {"run", "exec", "tasks", "prompt"}
+CAPABILITY_NAMES = {capability.NAME for capability in CAPABILITIES}
+CAPABILITY_KEYS = {capability.KEY for capability in CAPABILITIES}
 
 
 def test_no_loose_harness_commands():
@@ -37,22 +29,36 @@ def test_no_loose_harness_commands():
     assert loose == []
 
 
-def test_eight_harness_packs_are_discovered():
+def test_only_the_harness_pack_is_discovered():
     found = {
         folder: manifest
         for folder, manifest in discover()
         if isinstance(manifest, HarnessPackManifest)
     }
 
-    assert set(found) == PACK_IDS
-    for folder, manifest in found.items():
-        assert manifest.NAME == folder
-        assert manifest.TASKS
-        assert manifest.LOAD_TASKS is not None
+    assert set(found) == {"harness"}
+    manifest = found["harness"]
+    assert manifest.NAME == "harness"
+    assert manifest.LOAD_TASKS is not None
 
 
-def test_harness_owns_lifecycle_and_context():
-    subs = set(manifests()["harness"].SUBS)
+def test_capabilities_keep_tasks_and_denials():
+    assert CAPABILITY_NAMES == {
+        "harness_exec",
+        "harness_patch",
+        "harness_validate",
+        "harness_state",
+        "harness_watch",
+        "harness_clean",
+        "harness_cli",
+    }
+    for capability in CAPABILITIES:
+        assert capability.TASKS
+        assert capability.KEY in CAPABILITY_KEYS
+
+
+def test_harness_owns_lifecycle_context_and_shortcuts():
+    subs = set(packs.harness_manifest().SUBS)
 
     assert {
         "install",
@@ -63,48 +69,57 @@ def test_harness_owns_lifecycle_and_context():
         "ask",
         "hooks",
         "runs",
+        "run",
+        "exec",
+        "tasks",
+        "prompt",
+        "state-save",
+        "state-load",
+        "state-list",
+        "patch-apply",
+        "watch-clip",
+        "watch-downloads",
+        "clean-artifacts",
+        "clean-runs",
+        "cli-list",
     } <= subs
     assert "preprocess" not in subs
     assert "env-check" not in subs
 
 
 def test_run_is_passthrough_with_free_usage():
-    for pack_id, manifest in manifests().items():
-        spec = manifest.SUBS["run"]
-        assert spec.passthrough is True, pack_id
-        assert spec.usage, pack_id
+    spec = packs.harness_manifest().SUBS["run"]
+
+    assert spec.passthrough is True
+    assert spec.usage
 
 
-def test_capability_packs_share_the_common_subs():
-    for pack_id, manifest in manifests().items():
-        if pack_id == "harness":
-            continue
-        assert CAPABILITY <= set(manifest.SUBS), pack_id
+def test_capability_option_scopes_exec_tasks_and_prompt():
+    subs = packs.harness_manifest().SUBS
+
+    for name in ("exec", "tasks", "prompt"):
+        option = next(o for o in subs[name].options if o.name == "capability")
+        assert option.choices == tuple(capability.KEY for capability in CAPABILITIES)
 
 
-def test_capability_packs_do_not_duplicate_history_or_env_check():
-    for pack_id, manifest in manifests().items():
-        if pack_id == "harness":
-            continue
-        subs = manifest.SUBS
-        assert "env-check" not in subs, pack_id
-        if "runs" in subs:
-            # `/harness-clean runs` é o atalho de clean:runs, não o histórico.
-            assert subs["runs"].target.endswith(":clean_runs"), pack_id
+def test_policy_targets_cover_harness_and_capabilities():
+    targets = dict(packs.policy_targets())
+
+    assert set(targets) == {"harness"} | CAPABILITY_NAMES
+    assert targets["harness_exec"].DEFAULT_LLM_DENIED == (
+        "shell:run",
+        "py:run",
+        "docker:exec",
+        "git:run",
+    )
 
 
-def test_clean_keeps_runs_shortcut():
-    subs = manifests()["harness_clean"].SUBS
-
-    assert subs["runs"].target.endswith(":clean_runs")
-    assert "history" not in subs
-
-
-def test_owner_map_covers_every_manifest_task():
-    owner = owner_map()
+def test_owner_map_covers_every_capability_task():
+    owner = packs.owner_map()
     expected = {
-        task for manifest in manifests().values() for task in manifest.TASKS
+        task for capability in CAPABILITIES for task in capability.TASKS
     }
+    expected |= set(packs.harness_manifest().TASKS)
     expected |= {"env:check", "prompt"}
 
     assert set(owner) == expected
@@ -114,6 +129,15 @@ def test_owner_map_covers_every_manifest_task():
 def test_load_pack_uses_the_manifest_loader():
     from commands.complements.harness_core import catalog
 
-    catalog.load_pack("harness_exec")
+    catalog.load_pack("harness")
 
     assert catalog.get_task("shell:run") is not None
+
+
+def test_legacy_and_new_plugin_switches():
+    assert packs.is_enabled({}, "harness_exec")
+    assert packs.is_enabled({"plugins": {"exec": {"enabled": False}}}, "harness_exec") is False
+    assert not packs.is_enabled(
+        {"plugins": {"harness": {"capabilities": {"exec": {"enabled": False}}}}},
+        "harness_exec",
+    )

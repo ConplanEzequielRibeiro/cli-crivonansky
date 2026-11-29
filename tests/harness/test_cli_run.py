@@ -217,7 +217,7 @@ def test_harness_commands_are_never_run(tmp_path, fakes, origin_user):
     engine = _engine(tmp_path)
 
     text, status = engine.handle_block(
-        _block("cli:run", command="/harness-exec run shell:run --command dir"),
+        _block("cli:run", command="/harness run shell:run --command dir"),
         yes_allowed=origin_user,
     )
 
@@ -473,9 +473,9 @@ def test_list_filter_and_denied_reason(tmp_path, fakes, monkeypatch):
 
     def build():
         executor = original()
-        denied = _Fake("harness-exec", "Execução", _ok)
+        denied = _Fake("harness-novo", "Execução", _ok)
         denied.context = None
-        executor.registry.register("/harness-exec", denied)
+        executor.registry.register("/harness-novo", denied)
         return executor
 
     monkeypatch.setattr(module, "build_executor", build)
@@ -483,7 +483,7 @@ def test_list_filter_and_denied_reason(tmp_path, fakes, monkeypatch):
 
     text, _ = engine.handle_block(_block("cli:list", filter="harness"))
 
-    assert "/harness-exec" in text and "(denied)" in text
+    assert "/harness-novo" in text and "(denied)" in text
     assert "comando do harness" in text
     assert "/meu-eco" not in text
     assert 'summary: "1 comando(s)"' in text

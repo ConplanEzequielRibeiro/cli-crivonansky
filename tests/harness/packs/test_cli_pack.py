@@ -43,20 +43,22 @@ def _config(tmp_path, **extra):
 def test_manifest_and_owner():
     assert packs.owner_of("cli:run") == "harness_cli"
     assert packs.owner_of("cli:list") == "harness_cli"
-    assert packs.pack_command("harness_cli") == "harness-cli"
+    assert packs.pack_command("harness_cli") == "harness"
+    assert packs.pack_label("harness_cli") == "harness-cli"
     assert packs.config_key("harness_cli") == "cli"
     assert packs.pack_tasks("harness_cli") == ["cli:run", "cli:list"]
 
 
 def test_command_declares_pack_and_name():
-    manifest = packs.manifests()["harness_cli"]
+    capability = packs.BY_NAME["harness_cli"]
 
-    assert manifest.COMMAND == "harness-cli"
-    assert manifest.NAME == "harness_cli"
+    assert capability.COMMAND == "harness-cli"
+    assert capability.NAME == "harness_cli"
+    assert packs.harness_manifest().COMMAND == "harness"
 
 
 def test_tasks_subcommand_lists_pack_and_core_tasks():
-    ok, data = cli.execute("harness_cli", ["tasks"])
+    ok, data = cli.execute("harness", ["tasks", "--capability", "cli"])
 
     assert ok is True
     assert data["count"] == 4
@@ -67,7 +69,9 @@ def test_list_shortcut_maps_to_cli_list(tmp_path, monkeypatch):
     path = tmp_path / "harness.yaml"
     path.write_text(yaml.safe_dump(_config(tmp_path)), encoding="utf-8")
 
-    ok, data = cli.execute("harness_cli", ["list", "--config", str(path), "--no-clipboard"])
+    ok, data = cli.execute(
+        "harness", ["cli-list", "--config", str(path), "--no-clipboard"]
+    )
 
     assert ok is True
     assert data["status"] == "success"
@@ -76,10 +80,13 @@ def test_list_shortcut_maps_to_cli_list(tmp_path, monkeypatch):
 def test_disabled_pack_is_refused(tmp_path):
     path = tmp_path / "harness.yaml"
     path.write_text(
-        yaml.safe_dump(_config(tmp_path, plugins={"cli": {"enabled": False}})), encoding="utf-8"
+        yaml.safe_dump(_config(tmp_path, plugins={"cli": {"enabled": False}})),
+        encoding="utf-8",
     )
 
-    ok, data = cli.execute("harness_cli", ["tasks", "--config", str(path)])
+    ok, data = cli.execute(
+        "harness", ["tasks", "--capability", "cli", "--config", str(path)]
+    )
 
     assert ok is False
     assert data["error"] == "plugin desabilitado"
@@ -91,7 +98,7 @@ def test_run_subcommand_executes_cli_run(tmp_path, monkeypatch):
     path.write_text(yaml.safe_dump(_config(tmp_path)), encoding="utf-8")
 
     ok, data = cli.execute(
-        "harness_cli",
+        "harness",
         ["run", "cli:run", "--command", "/help", "--config", str(path), "--no-clipboard"],
     )
 
@@ -103,9 +110,10 @@ def test_pack_prompt_lists_commands_and_explains_allow_destructive(monkeypatch):
     monkeypatch.setattr(cli_tasks, "build_executor", _fake_executor)
     config = {"cli": {"commands": {"/meu-eco": "read"}}}
 
-    text = prompting.render("harness_cli", config)
+    text = prompting.render("cli", config)
 
-    assert "/harness-cli" in text
+    assert "/harness" in text
+    assert "--capability cli" in text
     assert "`/meu-eco` (read)" in text
     assert "allow_destructive: true" in text
     assert "cli:run" in text
@@ -121,16 +129,16 @@ def test_pack_prompt_hides_denied_commands(monkeypatch):
 
     monkeypatch.setattr(cli_tasks, "build_executor", build)
 
-    text = prompting.render("harness_cli", {})
+    text = prompting.render("cli", {})
 
     assert "/harness-exec`" not in text
 
 
 def test_other_pack_prompts_are_unchanged():
-    text = prompting.render("harness_state", {})
+    text = prompting.render("state", {})
 
     assert "allow_destructive" not in text
-    assert text == prompting.render("harness_state")
+    assert text == prompting.render("state")
 
 
 def test_engine_without_pack_runs_cli_run(tmp_path, monkeypatch):
@@ -151,7 +159,7 @@ def test_engine_without_pack_runs_cli_run(tmp_path, monkeypatch):
 def test_mcp_routes_cli_run_to_its_command_and_requires_write(monkeypatch):
     import mcp_server
 
-    assert mcp_server._command_for("cli:run") == "harness-cli"
+    assert mcp_server._command_for("cli:run") == "harness"
 
     monkeypatch.setattr(mcp_server, "ALLOW_WRITE", False)
     monkeypatch.setattr(

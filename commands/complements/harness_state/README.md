@@ -1,20 +1,22 @@
 # harness_state
 
-Comando: `/harness-state`
+Capacidade de `/harness` (`--capability state`).
 
 Estado: continuidade de tarefa entre conversas
 
 ## Uso
 
 ```text
-/harness-state tasks
-/harness-state runs [--last N]
-/harness-state prompt
-/harness-state run <tarefa> [--chave valor ...] [--yes] [--dry-run]
-/harness-state exec --clip | --file F | --stdin [--yes] [--dry-run]
+/harness tasks --capability state
+/harness prompt --capability state
+/harness run <tarefa> [--chave valor ...] [--yes] [--dry-run]
+/harness exec --capability state --clip | --file F | --stdin [--yes] [--dry-run]
 ```
 
-Atalhos: `save`, `load`, `list`.
+Atalhos:
+`/harness state-save [--content <bloco> | --file <caminho> | --clip]`
+`/harness state-load [<nome> | --last]`
+`/harness state-list`
 
 ## Tarefas
 
@@ -22,11 +24,12 @@ Atalhos: `save`, `load`, `list`.
 - `state:load`
 - `state:list`
 
-Tarefas de core disponíveis em qualquer comando: `env:check`, `prompt`.
+Tarefas de core dispon?veis em qualquer comando: `env:check`, `prompt`.
 
-## Política
+## Pol?tica
 
-Blocos vindos do LLM não executam: (nenhuma).
+Blocos vindos do LLM n?o executam: (nenhuma).
 
-`plugins.state.enabled=false` desabilita o comando. O workspace,
-venv e `harness.yaml` são compartilhados com o pack de mapeamento.
+`plugins.state.enabled=false` (ou `plugins.harness.capabilities.state.enabled=false`)
+desabilita a capacidade. O workspace, venv e `harness.yaml` s?o compartilhados pelo
+`/harness`.

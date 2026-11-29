@@ -28,21 +28,16 @@
 | `/web` | `commands/packs/web/pack.py` | Páginas web em Markdown: `convert --site <url>` e `capture start\|capture\|stop`. Handlers em `handlers/` |
 | `/dev` | `commands/packs/dev/pack.py` | Tasks do runfile (`run`, `watch`, `list`, `init`), `git` e scaffold de packs (`plugin`) |
 | `/llm` | `commands/packs/llm/pack.py` | Envia prompt para o CapoeiraHost (`send --prompt`) |
-| `/harness` | `commands/packs/harness/pack.py` | Mapeamento: `code:*`, `db:*`, `docs:*`, `rag:*`, `code:brief`, `knowledge:verify`, `audit:*`, `graph:*` + lifecycle/ask/hooks. Handlers em `handlers/`; biblioteca em `commands/complements/harness{,_core}/` |
-| `/harness-exec` | `commands/packs/harness_exec/pack.py` | Harness · execução (`shell:run`, `py:run`, `docker:exec`, `logs:tail`, `git:run`) |
-| `/harness-patch` | `commands/packs/harness_patch/pack.py` | Harness · patch (`patch:apply`) com encoding/CRLF/BOM |
-| `/harness-validate` | `commands/packs/harness_validate/pack.py` | Harness · validação (`test:run`, `verify`, `lint`) |
-| `/harness-state` | `commands/packs/harness_state/pack.py` | Harness · estado (`state:save/load/list`) em `workspace/state` |
-| `/harness-watch` | `commands/packs/harness_watch/pack.py` | Harness · monitores (`watch:clip`, `watch:downloads`) |
-| `/harness-clean` | `commands/packs/harness_clean/pack.py` | Harness · limpeza (`clean:artifacts`, `clean:runs`) |
-| `/harness-cli` | `commands/packs/harness_cli/pack.py` | Harness · CLI (`cli:run`, `cli:list`): runs CLI commands through the harness pipeline (policy, y/N, redact). Classificação em `commands/complements/harness_cli/` (`classify.py`, `tasks/cli.py`) |
+| `/harness` | `commands/packs/harness/pack.py` | Pack único. Mapeamento (`code:*`, `db:*`, `docs:*`, `rag:*`, `code:brief`, `knowledge:verify`, `audit:*`, `graph:*`), lifecycle/ask/hooks/atalhos e as capacidades internas de execução, patch, validação, estado, monitores, limpeza e CLI (`--capability`). Biblioteca em `commands/complements/harness{,_core}/` |
 
 ## Harness plugin (`/harness`)
 
 The harness keeps a self-contained runtime under `commands/complements/harness/` (its
 own `.venv/`, `vendor/` — optional clone of `local-rag-system` —, `workspace/` with
-`harness.yaml`, `knowledge/`, `runs/`, and `fixture/exemplo-locadora/`). The 8 entry
-points are regular packs in `commands/packs/harness*/`.
+`harness.yaml`, `knowledge/`, `runs/`, and `fixture/exemplo-locadora/`). The single
+entry point is `commands/packs/harness/pack.py`; the seven capabilities
+(`harness_exec`, `harness_patch`, ...) are metadata in
+`commands/complements/harness_core/capabilities.py`, not commands.
 
 Code navigation is **JIT** (`code:search`/`read`/`outline`/`symbol` over a light
 `skeleton/project.json`); source code is not vectorized. The RAG is optional and covers
@@ -52,12 +47,12 @@ only the semantic layer (manuals, tickets, db schema and `db:links` output).
 |---|---|
 | `mcp_server.py` (raiz) | Servidor MCP stdio (só stdlib) que expõe `harness tasks/run/exec/ask` ao OpenCode; chama o CLI com `--no-clipboard` e bloqueia escrita sem `CRIVONANSKY_ALLOW_WRITE=1` |
 | `commands/packs/harness/pack.py` + `handlers/` | Entrada do `/harness`: `HarnessPackManifest`, lifecycle, `ask`, `hooks`, atalhos e subcomandos comuns |
-| `commands/packs/harness*/pack.py` | Manifesto de cada pack de capacidade (`HarnessPackManifest`, `TASKS`, `DEFAULT_LLM_DENIED`, `LOAD_TASKS`, `PROMPT_EXTRA`) |
+| `commands/complements/harness_core/capabilities.py` | Metadados das 7 capacidades (`TASKS`, `DEFAULT_LLM_DENIED`, `KEY`), sem handlers |
 | `commands/complements/harness_core/pack_manifest.py` | `HarnessPackManifest`, opções comuns e `capability_subs()` (só constantes, sem PyYAML) |
-| `commands/complements/harness_core/commands.py` | Implementação de `run`/`exec`/`tasks`/`runs`/`prompt`/`env-check`, sem despacho |
+| `commands/complements/harness_core/commands.py` | Implementação de `run`/`exec`/`tasks`/`runs`/`prompt`, sem despacho |
 | `commands/complements/harness_core/cli.py` | Fachada de compatibilidade: `execute()` delega ao `PackCommand` |
-| `commands/complements/harness_core/packs.py` | Descoberta via `core.packs.registry.discover()` e mapa `tarefa -> pack` |
-| `commands/complements/harness/ops.py` | `install`, `start`, `stop`, `prepare`, `preprocess`, `config` |
+| `commands/complements/harness_core/packs.py` | Descoberta via `core.packs.registry.discover()`, mapa `tarefa -> capacidade` e switches |
+| `commands/complements/harness/ops.py` | `install`, `start`, `stop`, `prepare`, `config` |
 | `commands/complements/harness/install.ps1` | Installs the plugin: creates the venv, installs requirements, generates `workspace/harness.yaml`; `-WithRag` also clones/installs the RAG |
 | `commands/complements/harness_core/bootstrap.py` | Adds the plugin `.venv` site-packages to `sys.path` when the host venv lacks PyYAML/pyperclip/sqlglot |
 | `commands/complements/harness_core/config.py` | Loads `harness.yaml` (precedence: `--config` → `HARNESS_CONFIG` → `workspace/harness.yaml`) and resolves relative paths |
@@ -98,15 +93,20 @@ Contract subcommands:
 /harness exec --clip | --file F | --stdin [--yes] [--dry-run]
 /harness run <task> [--chave valor ...] [--yes] [--dry-run]
 /harness ask --question "pergunta" [--context map,db,code,docs,rag,skeleton] [--budget TOKENS]
-/harness-state save | load [--last | --name NOME] | list
-/harness-watch clip [--stop] | downloads [--path P] [--stop]
-/harness-clean artifacts [--scope ...] | runs [--days N] [--keep N]
+/harness state-save | state-load [--last | --name NOME] | state-list
+/harness watch-clip [--stop] | watch-downloads [--path P] [--stop]
+/harness clean-artifacts [--scope ...] | clean-runs [--days N] [--keep N]
 /harness prompt | tasks | runs [--last N] | run env:check
 /harness hooks install|uninstall|status
+/harness exec --capability NOME ... | tasks --capability NOME | prompt --capability NOME
 ```
 
 Notes:
 
+- Só `/harness` é registrado. `--capability NOME` escopa `exec`, `tasks` e `prompt`;
+  `run` aceita qualquer tarefa da família. A capacidade desabilitada
+  (`plugins.<chave>.enabled=false` ou `plugins.harness.capabilities.<chave>.enabled=false`)
+  recusa `run`/`exec`/`tasks`/`prompt` daquela capacidade.
 - `start --no-docker` skips the fixture entirely; with `--rag` it starts only the RAG
   API, and without it is a no-op that returns `nada a iniciar`.
 - `prepare` runs `db:snapshot` → `code:skeleton` → `db:links` → `docs:import`, plus

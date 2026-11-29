@@ -98,8 +98,7 @@ Opções: `--host` (default `127.0.0.1`), `--port` (default `8000`), `--reload` 
 | `/web` | Páginas web em Markdown: `convert --site <url>` e `capture` (`start`, `capture`, `stop`) |
 | `/dev` | Tasks do runfile (`run`, `watch`, `list`, `init`), `git` e scaffold de packs (`plugin`) |
 | `/llm` | Envia um prompt para um LLM via API do [CapoeiraHost](https://github.com/ezequielrribeiro/capoeira-host) (`send --prompt`) |
-| `/harness` | Harness de desenvolvimento assistido. Mapeamento (`code:*`, `db:*`, `docs:*`, `rag:*`, `audit:*`, `graph:*`), ciclo de vida (`install`, `start`, `prepare`) e contexto (`ask`, `run`, `exec`). As capacidades são packs separados: `/harness-exec`, `/harness-patch`, `/harness-validate`, `/harness-state`, `/harness-watch`, `/harness-clean` e `/harness-cli` |
-| `/harness-cli` | Executa comandos da CLI por bloco `crivonansky` (`cli:run`), com classificação, confirmação e redact. Subcomandos: `run`, `list`, `exec`, `tasks` |
+| `/harness` | Harness de desenvolvimento assistido. Mapeamento (`code:*`, `db:*`, `docs:*`, `rag:*`, `audit:*`, `graph:*`), ciclo de vida (`install`, `start`, `prepare`), contexto (`ask`, `run`, `exec`) e as capacidades internas (`--capability`): execução, patch, validação, estado, monitores, limpeza e CLI |
 
 ### Packs de domínio
 
@@ -162,10 +161,11 @@ removidos; use a forma `/docker ...`.
 
 ### Harness (`/harness`)
 
-O `/harness` é o pack de mapeamento do harness de desenvolvimento assistido. A biblioteca
-e o runtime ficam em `commands/complements/harness{,_core}/` (venv, dependências, fixture,
-workspace e `harness.yaml` próprios); a porta de entrada é `commands/packs/harness/`, e as
-capacidades são packs separados em `commands/packs/harness*/`.
+O `/harness` é o pack do harness de desenvolvimento assistido. A biblioteca e o runtime
+ficam em `commands/complements/harness{,_core}/` (venv, dependências, fixture, workspace e
+`harness.yaml` próprios); a porta de entrada é `commands/packs/harness/`. As sete
+capacidades (execução, patch, validação, estado, monitores, limpeza e CLI) são metadados
+internos escopados por `--capability`, não comandos separados.
 
 Quando chamado com argumentos, executa o subcomando e sai com exit code (sem abrir a
 TUI). Sem argumentos, abre a TUI normalmente.
@@ -177,18 +177,18 @@ TUI). Sem argumentos, abre a TUI normalmente.
 | `stop` | `stop [--purge]` | Para a fixture e o RAG (`--purge` remove o volume) |
 | `prepare` | `prepare [--full] [--sync] [--rag] [--no-docker]` | Executa `db:snapshot` → `code:skeleton` → `db:links` → `docs:import` |
 | `config` | `config` | Mostra plugin, config, workspace, vendor, fixture, venv e perfil de stack |
-| `exec` | `exec --clip \| --file F \| --stdin [--yes] [--dry-run]` | Executa blocos `crivonansky` |
+| `exec` | `exec --clip \| --file F \| --stdin [--capability NOME] [--yes] [--dry-run]` | Executa blocos `crivonansky` |
 | `run` | `run <task> [--chave valor ...] [--yes] [--dry-run]` | Executa uma tarefa do catálogo |
 | `ask` | `ask --question "pergunta" [--context map,db,code,docs,rag,skeleton] [--budget TOKENS]` | Monta prompt com contexto e copia para o clipboard |
-| `prompt` | `prompt [--no-clipboard]` | Copia o prompt de instrução do LLM |
-| `tasks` | `tasks` | Lista o catálogo de tarefas |
+| `prompt` | `prompt [--capability NOME] [--no-clipboard]` | Copia o prompt de instrução do LLM |
+| `tasks` | `tasks [--capability NOME]` | Lista o catálogo de tarefas |
 | `runs` | `runs [--last N]` | Lista o histórico de execuções |
 | `hooks` | `hooks install\|uninstall\|status` | Gerencia hooks `post-commit`/`post-merge` |
+| atalhos | `state-save\|state-load\|state-list`, `patch-apply`, `watch-clip\|watch-downloads`, `clean-artifacts\|clean-runs`, `cli-list` | Atalhos para `state:*`, `patch:apply`, `watch:*`, `clean:*` e `cli:list` |
 
-Todos aceitam `--config CAMINHO`. O diagnóstico é `run env:check`. Tarefas de estado,
-monitores, limpeza e CLI ficam nos packs próprios (`/harness-state`,
-`/harness-watch`, `/harness-clean`, `/harness-cli`), que também aceitam `run`, `exec`,
-`tasks` e `prompt`.
+Todos aceitam `--config CAMINHO`. O diagnóstico é `run env:check`. `--capability`
+(`exec`, `patch`, `validate`, `state`, `watch`, `clean`, `cli`) escopa `exec`, `tasks` e
+`prompt`; `run` aceita qualquer tarefa da família.
 
 Opções globais e ambiente:
 
@@ -223,15 +223,15 @@ não vale para blocos vindos de resposta do LLM. Toda execução grava
 para apontar o harness para um projeto real estão em
 `commands/complements/harness/README.md`.
 
-### Comandos da CLI pelo harness (`/harness-cli`)
+### Comandos da CLI pelo harness (`/harness cli-list`)
 
-O `/harness-cli` executa qualquer comando da CLI a partir de um bloco `crivonansky`, com o
-mesmo pipeline das tarefas (política, confirmação `y/N`, redact, truncamento e
+A capacidade `cli` executa qualquer comando da CLI a partir de um bloco `crivonansky`, com
+o mesmo pipeline das tarefas (política, confirmação `y/N`, redact, truncamento e
 `crivonansky-result`):
 
 ```text
-/harness-cli list                                   # comandos e classificação de cada um
-/harness-cli run cli:run --command "/docker env list"
+/harness cli-list                                   # comandos e classificação de cada um
+/harness run cli:run --command "/docker env list"
 ```
 
 Cada comando é `read`, `write`, `destructive` ou `denied`; comandos destrutivos exigem
@@ -297,8 +297,7 @@ crivonansky/
 ├── commands/              # Comandos
 │   ├── help.py
 │   └── packs/             # Um comando por domínio
-│       ├── harness/       # /harness (mapeamento, lifecycle, ask)
-│       ├── harness_*/     # /harness-exec|patch|validate|state|watch|clean|cli
+│       ├── harness/       # /harness (mapeamento + capacidades + atalhos)
 │       ├── desktop/       # /desktop apps|task|metrics
 │       ├── docker/        # /docker env|exec|shell|logs
 │       ├── db/            # /db tools

@@ -93,7 +93,7 @@ def _add_tools_info(info: dict, config_path_arg: str | None = None) -> None:
     try:
         from commands.complements.harness_core import packs
 
-        names = list(packs.manifests())
+        names = [name for name, _target in packs.policy_targets()]
         info["packs"] = ", ".join(names)
         info["packs_enabled"] = ", ".join(
             f"{name}={'on' if packs.is_enabled(config, name) else 'off'}"
@@ -124,8 +124,7 @@ def _add_tools_info(info: dict, config_path_arg: str | None = None) -> None:
             info["llm_denied_source"] = "harness.yaml (substitui os padroes dos packs)"
             effective = []
             released = []
-            manifests = packs.manifests()
-            for name, manifest in manifests.items():
+            for name, manifest in packs.policy_targets():
                 if not packs.is_enabled(config, name):
                     continue
                 denied, _source = effective_llm_denied(policy, manifest)
@@ -344,7 +343,11 @@ def install(
         if ok:
             from commands.complements.harness_core import packs
 
-            details = (details + "\npacks: " + ", ".join(packs.manifests())).strip()
+            details = (
+                details
+                + "\npacks: "
+                + ", ".join(name for name, _target in packs.policy_targets())
+            ).strip()
         progress.finish("verificação concluída" if ok else "falha na verificação")
         summary = "dependências OK (check-only)" if ok else "falha na verificação das dependências"
     else:

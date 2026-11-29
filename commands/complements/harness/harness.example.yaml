@@ -120,7 +120,7 @@ cli:
   # Classificações locais; vencem as embutidas. Valores: read | write | destructive | denied,
   # ou um mapa com default e read_when / destructive_when / denied_when
   # (subcomando no primeiro argumento ou flag --x presente).
-  # /harness e /harness-* nunca rodam por cli:run, qualquer que seja a configuração.
+  # /harness nunca roda por cli:run, qualquer que seja a configuração.
   commands: {}
   #  /meu-comando: read
   #  /meu-plugin: {default: write, destructive_when: ["--apagar"]}
@@ -135,7 +135,7 @@ policy:
     - '(?i)\bgit\s+push\b.*--force'
   # Blocos colados do chat não executam estas tarefas (padrão abaixo). Quando a chave
   # existe (inclusive vazia), ela substitui também a lista padrão de cada pack
-  # (ex.: /harness-exec nega shell:run, py:run, docker:exec e git:run).
+  # (ex.: a capacidade exec nega shell:run, py:run, docker:exec e git:run).
   # `env:check` e `/harness config` mostram a lista efetiva e o que foi liberado.
   # llm_denied_tasks: [shell:run, py:run, docker:exec]
   # llm_allowed_tasks: [code:read, code:search]   # se definido, só estas

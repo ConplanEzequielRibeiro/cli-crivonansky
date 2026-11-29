@@ -80,8 +80,8 @@ def _llm_policy_lines(config: dict) -> list[str]:
         "- policy.llm_denied_tasks definido em harness.yaml: "
         "substitui o padrao de cada pack (inclusive lista vazia)"
     ]
-    manifests = packs.manifests()
-    for name, manifest in manifests.items():
+    manifests = packs.policy_targets()
+    for name, manifest in manifests:
         if not packs.is_enabled(config, name):
             continue
         denied, source = effective_llm_denied(policy, manifest)

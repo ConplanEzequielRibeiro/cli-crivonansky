@@ -438,7 +438,7 @@ def test_harness_confirmation_yes(tmp_path, monkeypatch):
 
     async def scenario():
         async with app.run_test(size=(100, 30)) as pilot:
-            app.input.text = "/harness-clean artifacts"
+            app.input.text = "/harness clean-artifacts"
             await pilot.press("enter")
             await pilot.pause()
 
@@ -459,7 +459,7 @@ def test_harness_confirmation_no(tmp_path, monkeypatch):
 
     async def scenario():
         async with app.run_test(size=(100, 30)) as pilot:
-            app.input.text = "/harness-clean artifacts"
+            app.input.text = "/harness clean-artifacts"
             await pilot.press("enter")
             await pilot.pause()
 

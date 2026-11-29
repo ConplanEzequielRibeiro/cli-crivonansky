@@ -1,20 +1,17 @@
 # harness_exec
 
-Comando: `/harness-exec`
+Capacidade de `/harness` (`--capability exec`).
 
 Execução: shell, Python, Docker, git e logs
 
 ## Uso
 
 ```text
-/harness-exec tasks
-/harness-exec runs [--last N]
-/harness-exec prompt
-/harness-exec run <tarefa> [--chave valor ...] [--yes] [--dry-run]
-/harness-exec exec --clip | --file F | --stdin [--yes] [--dry-run]
+/harness tasks --capability exec
+/harness prompt --capability exec
+/harness run <tarefa> [--chave valor ...] [--yes] [--dry-run]
+/harness exec --capability exec --clip | --file F | --stdin [--yes] [--dry-run]
 ```
-
-Atalhos: (nenhum).
 
 ## Tarefas
 
@@ -24,11 +21,12 @@ Atalhos: (nenhum).
 - `logs:tail`
 - `git:run`
 
-Tarefas de core disponíveis em qualquer comando: `env:check`, `prompt`.
+Tarefas de core dispon?veis em qualquer comando: `env:check`, `prompt`.
 
-## Política
+## Pol?tica
 
-Blocos vindos do LLM não executam: `shell:run`, `py:run`, `docker:exec`, `git:run`.
+Blocos vindos do LLM n?o executam: `shell:run`, `py:run`, `docker:exec`, `git:run`.
 
-`plugins.exec.enabled=false` desabilita o comando. O workspace,
-venv e `harness.yaml` são compartilhados com o pack de mapeamento.
+`plugins.exec.enabled=false` (ou `plugins.harness.capabilities.exec.enabled=false`)
+desabilita a capacidade. O workspace, venv e `harness.yaml` s?o compartilhados pelo
+`/harness`.

@@ -21,13 +21,34 @@ def _block(task, params=""):
     return f"harness: 1\ntask: {task}\nparams:\n{body}\n"
 
 
-def test_foreign_task_is_denied_with_destination(tmp_path):
-    engine = HarnessEngine(config=_config(tmp_path), interactive=False, dry_run=True, pack="harness")
+def test_harness_pack_allows_the_whole_family(tmp_path):
+    engine = HarnessEngine(
+        config=_config(tmp_path), interactive=False, yes=True, dry_run=True, pack="harness"
+    )
 
-    text, status = engine.handle_block(_block("shell:run", "command: echo x"))
+    _text, status = engine.handle_block(
+        _block("shell:run", "command: echo x"), yes_allowed=True
+    )
+
+    assert status == "success"
+
+
+def test_scoped_pack_denies_foreign_task(tmp_path):
+    engine = HarnessEngine(
+        config=_config(tmp_path),
+        interactive=False,
+        yes=True,
+        dry_run=True,
+        pack="harness_exec",
+    )
+
+    text, status = engine.handle_block(
+        _block("code:search", "pattern: x"), yes_allowed=True
+    )
 
     assert status == "denied"
-    assert "/harness-exec" in text
+    assert "não pertence a esta capacidade" in text
+    assert "sem `--capability`" in text
 
 
 def test_core_task_is_allowed_in_any_pack(tmp_path):

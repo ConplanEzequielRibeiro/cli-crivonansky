@@ -1,1 +1,1 @@
-"""Pack harness_watch do harness."""
+"""Capacidade watch do harness (tarefas do /harness)."""

@@ -1,1 +1,1 @@
-"""Pack harness_validate do harness."""
+"""Capacidade validate do harness (tarefas do /harness)."""

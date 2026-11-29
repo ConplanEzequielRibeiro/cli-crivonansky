@@ -86,8 +86,13 @@ def test_prompt_skips_disabled_packs():
 
     text = prompt.handle(_ctx(config), {}).details
 
-    assert "/harness-exec" not in text
-    assert "/harness-patch" in text
+    catalog = text.split("Blocos do LLM", 1)[0]
+
+    assert "/harness" in text
+    assert "--capability exec" not in text
+    assert "--capability patch" in text
+    assert "shell:run" not in catalog
+    assert "patch:apply" in catalog
 
 
 def test_prompt_lists_tasks_denied_to_llm_blocks():

@@ -38,7 +38,7 @@ Regras:
    detalhar um diretório use `code:skeleton level=dir path=<diretório>`.
 6. Prefira tarefas de leitura para investigar antes de propor mudanças.
 7. Para alterar código, proponha o diff unificado e informe `branch` (nunca uma branch
-   protegida). Quem aplica é o usuário, com `/harness-patch run patch:apply --file <diff>`;
+   protegida). Quem aplica é o usuário, com `/harness run patch:apply --file <diff>`;
    o harness preserva encoding/CRLF/BOM do arquivo.
 8. Após emitir blocos, PARE e aguarde o bloco ```crivonansky-result.
 9. Nunca invente resultados. Se o status for failure/error/denied/timeout, leia o
@@ -99,8 +99,10 @@ def _denied(config: dict) -> str:
     denied = policy.get("llm_denied_tasks")
     if denied is None:
         denied = set(DEFAULT_LLM_DENIED)
-        for manifest in packs.manifests().values():
-            denied.update(getattr(manifest, "DEFAULT_LLM_DENIED", ()) or ())
+        for name, target in packs.policy_targets():
+            if not packs.is_enabled(config, name):
+                continue
+            denied.update(getattr(target, "DEFAULT_LLM_DENIED", ()) or ())
     names = ", ".join(f"`{task}`" for task in sorted(str(item) for item in denied))
     return (
         f"Blocos do LLM NÃO executam: {names or '(nenhuma)'} — "
@@ -113,11 +115,10 @@ def _catalog(ctx) -> str:
     from commands.complements.harness_core.catalog import all_tasks
 
     specs = {spec.name: spec for spec in all_tasks()}
-    manifests = packs.manifests()
     config = getattr(ctx, "config", None) or {}
 
     lines = ["## Catálogo (lido do registro a cada execução)", ""]
-    lines.append("Blocos enviados a `/harness`:")
+    lines.append("Tarefas de mapeamento do `/harness`:")
     lines.extend(_task_lines("harness", specs))
     lines += [
         "",
@@ -125,16 +126,18 @@ def _catalog(ctx) -> str:
     ]
 
     others = []
-    for pack in manifests:
-        if pack == "harness" or not packs.pack_tasks(pack):
+    for capability in packs.CAPABILITIES:
+        if not packs.is_enabled(config, capability.NAME):
             continue
-        if not packs.is_enabled(config, pack):
-            continue
-        command = getattr(manifests[pack], "COMMAND", pack)
-        names = ", ".join(f"`{task}`" for task in packs.pack_tasks(pack))
-        others.append(f"- `/{command}`: {names}")
+        names = ", ".join(f"`{task}`" for task in capability.TASKS)
+        others.append(
+            f"- `--capability {capability.KEY}` ({_short(capability.DESCRIPTION)}): {names}"
+        )
     if others:
-        lines += ["", "Outros comandos executam as próprias tarefas (não peça por `/harness`):"]
+        lines += [
+            "",
+            "Outras capacidades do `/harness` (mesmo bloco, sem comando separado):",
+        ]
         lines.extend(others)
 
     lines += [

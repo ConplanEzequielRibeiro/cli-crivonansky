@@ -68,12 +68,12 @@ def test_full_flow(tmp_path, capsys, monkeypatch):
     assert "Ação" in results[0]["text"]
 
     # 3. state save pelo atalho (confirmação y), depois state load (D3: comando próprio)
-    state_cmd = PackCommand(manifests()["harness_state"])
+    state_cmd = PackCommand(manifests()["harness"])
     monkeypatch.setattr("builtins.input", lambda *_: "y")
-    ok, _ = state_cmd.execute(["save", "--content", STATE_BLOCK, "--config", config_path])
+    ok, _ = state_cmd.execute(["state-save", "--content", STATE_BLOCK, "--config", config_path])
     assert ok
     capsys.readouterr()
-    ok, _ = state_cmd.execute(["load", "--last", "--config", config_path])
+    ok, _ = state_cmd.execute(["state-load", "--last", "--config", config_path])
     out = capsys.readouterr().out
     assert ok
     assert "propor o patch de salvar_veiculo" in out and "validar placa" in out

@@ -1,1 +1,1 @@
-"""Pack harness_clean do harness."""
+"""Capacidade clean do harness (tarefas do /harness)."""

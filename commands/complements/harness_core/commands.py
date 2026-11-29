@@ -1,13 +1,14 @@
-"""Implementação dos subcomandos dos packs do harness.
+"""Implementação dos subcomandos do ``/harness``.
 
 Sem despacho: cada função executa uma parte do contrato e devolve o
-``(sucesso, dados)`` esperado pelos handlers de ``commands/packs/harness*``.
-O despacho é o ``PackCommand`` do core.
+``(sucesso, dados)`` esperado pelos handlers. O despacho é o ``PackCommand``
+do core; as capacidades (execução, patch, ...) vivem em ``capabilities.py``.
 """
 
 from __future__ import annotations
 
 from . import packs
+from .capabilities import BY_KEY
 
 
 # ---------------------------------------------------------------------------
@@ -23,14 +24,6 @@ def _load_config(config_path: str | None) -> dict | None:
         return None
 
 
-def _forward_enabled(config_path: str | None) -> bool:
-    """Compatibilidade: encaminhar tarefa de outro dono para o pack dela."""
-    config = _load_config(config_path)
-    if config is None:
-        return True
-    return (config.get("compat") or {}).get("forward_legacy", False) is not False
-
-
 def enabled(pack_id: str, config_path: str | None = None) -> bool:
     """``plugins.<chave>.enabled``; ``harness`` e ``core`` sempre ligados."""
     if pack_id in ("harness", "core"):
@@ -42,12 +35,21 @@ def enabled(pack_id: str, config_path: str | None = None) -> bool:
 
 
 def _disabled(pack_id: str) -> tuple[bool, dict]:
-    command = packs.pack_command(pack_id) or pack_id
+    command = packs.pack_command(pack_id) or "harness"
     print(
         f"[{command}] desabilitado em harness.yaml "
         f"(plugins.{packs.config_key(pack_id)}.enabled=false)"
     )
     return False, {"error": "plugin desabilitado"}
+
+
+def _guard_owner(task: str, config_path: str | None) -> tuple[bool, dict] | None:
+    """Recusa a tarefa quando a capacidade dona está desabilitada."""
+    owner = packs.owner_of(task)
+    if owner and owner not in ("harness", "core"):
+        if not enabled(owner, config_path):
+            return _disabled(owner)
+    return None
 
 
 # ---------------------------------------------------------------------------
@@ -96,23 +98,13 @@ def run_task(
     dry_run: bool = False,
     no_clipboard: bool = False,
 ) -> tuple[bool, dict]:
-    """Executa uma tarefa do catálogo pelo engine (antigo ``run``)."""
+    """Executa uma tarefa do catálogo pelo engine."""
     if not enabled(pack_id, config_path):
         return _disabled(pack_id)
 
-    owner = packs.owner_of(task)
-    if owner and owner not in (pack_id, "core") and _forward_enabled(config_path):
-        command = packs.pack_command(owner)
-        print(f"[deprecado] `{task}` pertence a /{command}; encaminhando.")
-        return run_task(
-            owner,
-            config_path,
-            task,
-            params,
-            yes=yes,
-            dry_run=dry_run,
-            no_clipboard=no_clipboard,
-        )
+    blocked = _guard_owner(task, config_path)
+    if blocked is not None:
+        return blocked
 
     import yaml
 
@@ -137,15 +129,30 @@ def exec_blocks(
     yes: bool = False,
     dry_run: bool = False,
     no_clipboard: bool = False,
+    capability: str | None = None,
 ) -> tuple[bool, dict]:
     """Executa os blocos ``crivonansky`` de uma fonte externa."""
     if not enabled(pack_id, config_path):
         return _disabled(pack_id)
 
+    engine_pack = "harness"
+    if capability:
+        target = BY_KEY.get(capability)
+        if target is None:
+            print(f"[harness] capacidade desconhecida: {capability}")
+            return False, {
+                "error": f"capacidade desconhecida: {capability}",
+                "kind": "invalid_value",
+                "option": "--capability",
+            }
+        if not enabled(target.NAME, config_path):
+            return _disabled(target.NAME)
+        engine_pack = target.NAME
+
     source = "file" if file else "stdin" if stdin else "clip"
     text = _read_source(source, file)
     engine = _engine(
-        pack_id,
+        engine_pack,
         config_path,
         yes=yes,
         dry_run=dry_run,
@@ -153,8 +160,7 @@ def exec_blocks(
     )
     results, error = engine.handle_text(text, yes_allowed=False)
     if error:
-        command = packs.pack_command(pack_id) or pack_id
-        print(f"[{command}] {error}")
+        print(f"[harness] {error}")
         return False, {"error": error}
 
     statuses = [item["status"] for item in results]
@@ -167,16 +173,35 @@ def exec_blocks(
 # ---------------------------------------------------------------------------
 # Relatórios
 # ---------------------------------------------------------------------------
-def list_tasks(pack_id: str, config_path: str | None = None) -> tuple[bool, dict]:
+def list_tasks(
+    pack_id: str,
+    config_path: str | None = None,
+    capability: str | None = None,
+) -> tuple[bool, dict]:
     if not enabled(pack_id, config_path):
         return _disabled(pack_id)
+
+    if capability:
+        target = BY_KEY.get(capability)
+        if target is None:
+            print(f"[harness] capacidade desconhecida: {capability}")
+            return False, {
+                "error": f"capacidade desconhecida: {capability}",
+                "kind": "invalid_value",
+                "option": "--capability",
+            }
+        if not enabled(target.NAME, config_path):
+            return _disabled(target.NAME)
+        allowed = {target.NAME, "core"}
+    else:
+        allowed = {"harness", "core"} | set(packs.BY_NAME)
 
     from .catalog import all_tasks, load_tasks
 
     load_tasks()
     count = 0
     for spec in all_tasks():
-        if spec.pack not in (pack_id, "core"):
+        if spec.pack not in allowed:
             continue
         marker = " [core]" if spec.pack == "core" else ""
         print(f"{spec.name:<14} [{spec.intent:<5}] {spec.description}{marker}")
@@ -201,17 +226,33 @@ def list_runs(
 
 
 def render_prompt(
-    pack_id: str, config_path: str | None, no_clipboard: bool = False
+    pack_id: str,
+    config_path: str | None,
+    no_clipboard: bool = False,
+    capability: str | None = None,
 ) -> tuple[bool, dict]:
     if not enabled(pack_id, config_path):
         return _disabled(pack_id)
 
-    if pack_id == "harness":
-        return run_task(pack_id, config_path, "prompt", {}, no_clipboard=no_clipboard)
+    if capability:
+        target = BY_KEY.get(capability)
+        if target is None:
+            print(f"[harness] capacidade desconhecida: {capability}")
+            return False, {
+                "error": f"capacidade desconhecida: {capability}",
+                "kind": "invalid_value",
+                "option": "--capability",
+            }
+        if not enabled(target.NAME, config_path):
+            return _disabled(target.NAME)
+        from .prompting import render
 
-    from .prompting import render
+        text = render(capability, _load_config(config_path))
+    else:
+        return run_task(
+            pack_id, config_path, "prompt", {}, no_clipboard=no_clipboard
+        )
 
-    text = render(pack_id, _load_config(config_path))
     if not no_clipboard:
         try:
             import pyperclip
@@ -220,4 +261,4 @@ def render_prompt(
         except Exception:  # noqa: BLE001 - clipboard é best-effort
             pass
     print(text)
-    return True, {"pack": pack_id}
+    return True, {"pack": pack_id, "capability": capability}

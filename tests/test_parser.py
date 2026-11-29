@@ -29,9 +29,9 @@ def test_single_quotes_are_stripped():
 def test_windows_backslashes_are_preserved():
     path = r"C:\projetos\harness-configs\meu-legado.yaml"
 
-    name, args = CommandParser.parse(f"/harness-clean --config {path} artifacts")
+    name, args = CommandParser.parse(f"/harness --config {path} clean-artifacts")
 
-    assert name == "/harness-clean"
+    assert name == "/harness"
     assert path in args
 
 

@@ -1,35 +1,33 @@
 # harness_watch
 
-Comando: `/harness-watch`
+Capacidade de `/harness` (`--capability watch`).
 
 Monitores: clipboard e pasta de downloads
 
 ## Uso
 
 ```text
-/harness-watch tasks
-/harness-watch runs [--last N]
-/harness-watch prompt
-/harness-watch run <tarefa> [--chave valor ...] [--yes] [--dry-run]
-/harness-watch exec --clip | --file F | --stdin [--yes] [--dry-run]
+/harness tasks --capability watch
+/harness prompt --capability watch
+/harness run <tarefa> [--chave valor ...] [--yes] [--dry-run]
+/harness exec --capability watch --clip | --file F | --stdin [--yes] [--dry-run]
 ```
 
-Atalhos: `clip`, `downloads`.
+Atalhos:
+`/harness watch-clip [--interval-ms <N>] [--stop]`
+`/harness watch-downloads [--path <pasta>] [--stop]`
 
 ## Tarefas
 
 - `watch:clip`
 - `watch:downloads`
 
-`watch:clip` trata todos os blocos `crivonansky` de uma mensagem (configurável em
-`watch.max_blocks`, padrão 0 = todos) e devolve um bloco `crivonansky-result` por
-comando, juntos no clipboard.
+Tarefas de core dispon?veis em qualquer comando: `env:check`, `prompt`.
 
-Tarefas de core disponíveis em qualquer comando: `env:check`, `prompt`.
+## Pol?tica
 
-## Política
+Blocos vindos do LLM n?o executam: `watch:clip`, `watch:downloads`.
 
-Blocos vindos do LLM não executam: `watch:clip`, `watch:downloads`.
-
-`plugins.watch.enabled=false` desabilita o comando. O workspace,
-venv e `harness.yaml` são compartilhados com o pack de mapeamento.
+`plugins.watch.enabled=false` (ou `plugins.harness.capabilities.watch.enabled=false`)
+desabilita a capacidade. O workspace, venv e `harness.yaml` s?o compartilhados pelo
+`/harness`.

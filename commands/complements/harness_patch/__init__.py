@@ -1,1 +1,1 @@
-"""Pack harness_patch do harness."""
+"""Capacidade patch do harness (tarefas do /harness)."""

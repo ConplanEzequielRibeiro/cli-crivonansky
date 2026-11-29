@@ -7,6 +7,7 @@ from commands.complements.harness_core.pack_manifest import (
     NO_CLIPBOARD_OPTION,
     HarnessPackManifest,
     capability_subs,
+    shortcut_sub,
 )
 from core.packs.args import Action, Option
 from core.packs.manifest import SubCommand
@@ -55,6 +56,13 @@ def _load_tasks() -> None:
         rag_serve,
         skeleton,
     )
+    from commands.complements.harness_clean.tasks import clean  # noqa: F401
+    from commands.complements.harness_cli.tasks import cli  # noqa: F401
+    from commands.complements.harness_exec.tasks import docker, git, shell  # noqa: F401
+    from commands.complements.harness_patch.tasks import patch  # noqa: F401
+    from commands.complements.harness_state.tasks import state  # noqa: F401
+    from commands.complements.harness_validate.tasks import pipelines  # noqa: F401
+    from commands.complements.harness_watch.tasks import watch  # noqa: F401
 
 
 PACK = HarnessPackManifest(
@@ -152,6 +160,51 @@ PACK = HarnessPackManifest(
                 Option("last", type="int", default=10, metavar="N"),
                 CONFIG_OPTION,
             ),
+        ),
+        "state-save": shortcut_sub(
+            "state_save",
+            "[--content <bloco> | --file <caminho> | --clip] [--config <caminho>]",
+            "Salva o estado da tarefa (atalho de state:save)",
+        ),
+        "state-load": shortcut_sub(
+            "state_load",
+            "[<nome> | --last] [--config <caminho>]",
+            "Carrega o estado (atalho de state:load)",
+        ),
+        "state-list": shortcut_sub(
+            "state_list",
+            "[--config <caminho>]",
+            "Lista os estados salvos (atalho de state:list)",
+        ),
+        "patch-apply": shortcut_sub(
+            "patch_apply",
+            "[--diff <arquivo>] [--config <caminho>]",
+            "Aplica um diff (atalho de patch:apply)",
+        ),
+        "watch-clip": shortcut_sub(
+            "watch_clip",
+            "[--interval-ms <N>] [--max-blocks <N>] [--stop] [--config <caminho>]",
+            "Monitora o clipboard (atalho de watch:clip)",
+        ),
+        "watch-downloads": shortcut_sub(
+            "watch_downloads",
+            "[--path <pasta>] [--branch <nome>] [--stop] [--config <caminho>]",
+            "Monitora a pasta de downloads (atalho de watch:downloads)",
+        ),
+        "clean-artifacts": shortcut_sub(
+            "clean_artifacts",
+            "[--scope <tipo>] [--dry-run] [--config <caminho>]",
+            "Remove artefatos regeráveis (atalho de clean:artifacts)",
+        ),
+        "clean-runs": shortcut_sub(
+            "clean_runs",
+            "[--days <N>] [--keep <N>] [--dry-run] [--config <caminho>]",
+            "Remove execuções antigas (atalho de clean:runs)",
+        ),
+        "cli-list": shortcut_sub(
+            "cli_list",
+            "[--filter <texto>] [--config <caminho>]",
+            "Lista comandos e classificações (atalho de cli:list)",
         ),
         **capability_subs(),
     },

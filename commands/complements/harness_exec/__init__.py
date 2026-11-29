@@ -1,1 +1,1 @@
-"""Pack harness_exec do harness."""
+"""Capacidade exec do harness (tarefas do /harness)."""

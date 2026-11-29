@@ -1,6 +1,6 @@
 # Harness como pack — plano de promoção ao contrato dos packs
 
-Status: concluído na F3 (F1–F3); F4/F5 permanecem opcionais
+Status: F0–F4 concluídos; F5 em execução
 Branch: `feat/harness-split`
 Substitui: decisão **D1** de `docs/plano-packs.md` (§8)
 
@@ -106,7 +106,7 @@ Contrato resultante para cada pack:
 - [x] Testes de layout: nenhum `commands/harness*.py`, 8 packs descobertos, `run` passthrough.
 - [x] `AGENTS.md`, `README.md` e `commands/complements/harness/README.md` atualizados.
 - [x] D1 marcada como substituída em `docs/plano-packs.md`.
-- Critério: `pytest tests -q` verde + smoke `/help`, `/harness-exec --help`.
+- Critério: `pytest tests -q` verde + smoke `/help`, `/harness --help`.
 
 ### E — Extração de subcomandos (pré-requisito do F4)
 - [x] `runs` e `env-check` removidos dos 7 packs de capacidade (saída idêntica; `runs` só no `/harness`).
@@ -115,9 +115,14 @@ Contrato resultante para cada pack:
 - [x] Referências mortas corrigidas (TUI, parser e docs).
 - Resultado: 50 entradas; nenhum subcomando movido para outro pack (os candidatos dependem do runtime do harness).
 
-### F4 — Opcional: colapsar 8 → 1 `/harness`
-**Não executada.** Recomendação: só depois de F2/F3 estabilizarem.
-Risco: `exec` (blocos `crivonansky`) colide semanticamente com o antigo `/harness-exec`; sem aliases (D3), é quebra de scripts, MCP e `policy.llm_denied` por comando.
+### F4 — Um único `/harness` (colapso lógico)
+- [x] Capacidades movidas para `harness_core/capabilities.py` (dados puros).
+- [x] Apenas `commands/packs/harness/` é registrado; os 7 packs de capacidade foram removidos.
+- [x] `--capability` escopa `exec`, `tasks` e `prompt`; `run` aceita qualquer tarefa.
+- [x] `engine` valida ownership pela família (`packs.allows`) e a negação do LLM é por tarefa.
+- [x] `plugins.<chave>.enabled` e `plugins.harness.capabilities.<chave>.enabled` preservados.
+- [x] Atalhos viraram subcomandos do `/harness` (`state-save`, `clean-runs`, ...).
+- Critério: `pytest tests -q` verde; `/help` com 8 comandos; `/harness tasks --capability exec` = 7.
 
 ### F5 — Opcional: unificar runtime
 **Não executada.** Ordem recomendada, se for feita:
@@ -154,7 +159,7 @@ Fixture, vendor, workspace e `install.ps1` permanecem: são dados do pack, como 
 - [x] `python -m pytest tests -q` verde (597 testes).
 - [x] `discover()` devolve exatamente 8 packs do harness.
 - [x] `commands/` sem `harness*.py` soltos (exceto `help.py`).
-- [x] `/harness tasks` = 23 (21 do pack + 2 de core); `/harness-exec tasks` = 7.
+- [x] `/harness tasks` = 41; `/harness tasks --capability exec` = 7.
 - [x] `/harness run <tarefa>` inalterado; `--help` por subcomando.
 - [x] `harness install --check-only` funciona sem PyYAML no host.
 - [x] `mcp_server._command_for` continua roteando para o comando dono.
@@ -170,6 +175,7 @@ Fixture, vendor, workspace e `install.ps1` permanecem: são dados do pack, como 
 | F2 | `refactor(harness): 8 comandos viram packs do registry` | Manifestos, handlers, `commands.py`, `packs.py` via `discover()`; remoção dos comandos soltos |
 | F3 | `test(harness): guardas e docs da promocao a pack` | Testes de layout, AGENTS/READMEs e D1 substituída |
 | E | `refactor(harness): poda de subcomandos duplicados` | `runs`/`env-check` fora dos packs de capacidade; `preprocess`/`env-check`/`history` removidos |
+| F4 | `refactor(harness): colapso logico em um unico pack` | Capacidades viram metadados; `--capability`; atalhos no `/harness` |
 
 F4 (colapsar 8→1) e F5 (config/deps) **não executadas** — ficam registradas como
 próximos passos opcionais, na ordem config antes de deps.

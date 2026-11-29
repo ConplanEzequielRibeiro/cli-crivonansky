@@ -1,1 +1,1 @@
-"""Pack harness_state do harness."""
+"""Capacidade state do harness (tarefas do /harness)."""

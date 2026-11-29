@@ -1,13 +1,20 @@
-"""Contrato dos comandos por pack e do CLI comum (D3.10)."""
+"""Contrato do pack único ``/harness`` e das capacidades (F4)."""
 
 import yaml
 
 from commands.complements.harness_core import cli, packs
 
 
-def test_manifests_have_command_and_name():
+def test_only_harness_is_a_manifest():
+    manifests = packs.manifests()
+
+    assert set(manifests) == {"harness"}
+    assert manifests["harness"].COMMAND == "harness"
+    assert manifests["harness"].NAME == "harness"
+
+
+def test_capabilities_keep_legacy_names_and_commands():
     expected = {
-        "harness": "harness",
         "harness_exec": "harness-exec",
         "harness_patch": "harness-patch",
         "harness_validate": "harness-validate",
@@ -16,35 +23,42 @@ def test_manifests_have_command_and_name():
         "harness_clean": "harness-clean",
         "harness_cli": "harness-cli",
     }
-    manifests = packs.manifests()
-    for pack_id, command in expected.items():
-        assert manifests[pack_id].COMMAND == command
-        assert manifests[pack_id].NAME == pack_id
+    for name, command in expected.items():
+        assert packs.BY_NAME[name].COMMAND == command
+        assert packs.pack_label(name) == command
+        assert packs.pack_command(name) == "harness"
 
 
-def test_cli_tasks_counts_by_pack():
+def test_cli_tasks_lists_the_whole_catalog():
     ok, data = cli.execute("harness", ["tasks"])
 
     assert ok is True
-    assert data["count"] == 23
+    assert data["count"] == 41
 
 
-def test_cli_tasks_exec_pack_counts():
-    ok, data = cli.execute("harness_exec", ["tasks"])
+def test_cli_tasks_capability_counts():
+    ok, data = cli.execute("harness", ["tasks", "--capability", "exec"])
 
     assert ok is True
     assert data["count"] == 7
 
 
+def test_cli_tasks_unknown_capability():
+    ok, data = cli.execute("harness", ["tasks", "--capability", "nada"])
+
+    assert ok is False
+    assert data["kind"] == "invalid_value"
+
+
 def test_cli_rejects_unknown_subcommand():
-    ok, data = cli.execute("harness_exec", ["nada"])
+    ok, data = cli.execute("harness", ["nada"])
 
     assert ok is False
     assert "error" in data
 
 
 def test_cli_shortcut_maps_to_task():
-    ok, data = cli.execute("harness_state", ["list"])
+    ok, data = cli.execute("harness", ["state-list"])
 
     assert ok is True
     assert data["status"] == "success"
@@ -60,26 +74,30 @@ def test_cli_respects_plugins_enabled_false(tmp_path):
     path = tmp_path / "harness.yaml"
     path.write_text(yaml.safe_dump(config), encoding="utf-8")
 
-    ok, data = cli.execute("harness_exec", ["tasks", "--config", str(path)])
+    ok, data = cli.execute(
+        "harness", ["tasks", "--capability", "exec", "--config", str(path)]
+    )
 
     assert ok is False
     assert data["error"] == "plugin desabilitado"
 
 
-def _legacy_config(tmp_path, enabled):
+def _config(tmp_path, **extra):
     (tmp_path / "repo").mkdir(exist_ok=True)
     config = {
         "workspace": str(tmp_path / "ws"),
         "legacy": {"repo_path": str(tmp_path / "repo")},
-        "compat": {"forward_legacy": enabled},
+        "output": {"default_sinks": ["stdout"]},
+        "policy": {},
     }
-    path = tmp_path / f"harness-{enabled}.yaml"
+    config.update(extra)
+    path = tmp_path / "harness.yaml"
     path.write_text(yaml.safe_dump(config), encoding="utf-8")
     return str(path)
 
 
-def test_forward_legacy_routes_to_owner(tmp_path):
-    path = _legacy_config(tmp_path, True)
+def test_run_reaches_any_capability(tmp_path):
+    path = _config(tmp_path)
 
     ok, data = cli.execute("harness", ["run", "state:list", "--config", path])
 
@@ -87,20 +105,21 @@ def test_forward_legacy_routes_to_owner(tmp_path):
     assert data["status"] == "success"
 
 
-def test_forward_legacy_can_be_disabled(tmp_path):
-    path = _legacy_config(tmp_path, False)
+def test_run_refuses_disabled_capability(tmp_path):
+    path = _config(tmp_path, plugins={"state": {"enabled": False}})
 
     ok, data = cli.execute("harness", ["run", "state:list", "--config", path])
 
     assert ok is False
-    assert data["status"] == "denied"
+    assert data["error"] == "plugin desabilitado"
 
 
-def test_prompt_per_pack():
+def test_prompt_per_capability():
     from commands.complements.harness_core import prompting
 
-    text = prompting.render("harness_exec")
+    text = prompting.render("exec")
 
-    assert "/harness-exec" in text
+    assert "/harness" in text
     assert "shell:run" in text
+    assert "--capability exec" in text
     assert "crivonansky" in text

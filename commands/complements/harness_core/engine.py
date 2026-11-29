@@ -7,7 +7,7 @@ import traceback
 from .catalog import get_task, load_tasks
 from .config import get_output, get_workspace, load_config
 from .contract import ContractError, extract_blocks, new_id, parse_block
-from . import redact
+from . import packs, redact
 from .formatter import format_result, mask_secrets
 from .policy import check_policy, llm_pack_denied
 from .runs import RunStore
@@ -151,27 +151,34 @@ class HarnessEngine:
                 raw,
             )
 
-        if self.pack and spec.pack not in (self.pack, "core"):
-            from .packs import pack_command
-
-            command = pack_command(spec.pack) or spec.pack
+        if self.pack and not packs.allows(self.pack, spec.pack):
+            owner = packs.pack_label(spec.pack)
+            if spec.pack in packs.BY_NAME:
+                hint = (
+                    f"Use `/harness run {block.task} ...` ou "
+                    f"`--capability {packs.config_key(spec.pack)}`."
+                )
+            else:
+                hint = (
+                    f"Use `/harness run {block.task} ...` (sem `--capability`)."
+                )
             return self._finish(
                 block.id,
                 block.task,
                 "denied",
                 3,
                 start,
-                f"tarefa `{block.task}` pertence ao plugin /{command}",
-                f"Use `/{command} run {block.task} ...`.",
+                f"tarefa `{block.task}` não pertence a esta capacidade (dono: /{owner})",
+                hint,
                 [],
                 raw,
             )
 
         if origin == "llm" and self.pack:
-            from .packs import manifests
-
             if llm_pack_denied(
-                self.config.get("policy") or {}, manifests()[self.pack], block.task
+                self.config.get("policy") or {},
+                packs.policy_target(spec.pack),
+                block.task,
             ):
                 return self._finish(
                     block.id,

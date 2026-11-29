@@ -1,24 +1,32 @@
-# Pack `harness_cli` (`/harness-cli`)
+# harness_cli
 
-Executa comandos da CLI do Crivonansky por bloco `crivonansky`, pelo pipeline do harness
-(política, confirmação `y/N`, redact, truncamento, `runs/`).
+Capacidade de `/harness` (`--capability cli`).
 
-| Tarefa | Intent | Parâmetros |
-|---|---|---|
-| `cli:run` | write (ou read, conforme o comando) | `command`; opcionais `timeout`, `allow_destructive` |
-| `cli:list` | read | opcional `filter` |
+CLI: executa comandos do Crivonansky com política, confirmação e redact
+
+## Uso
 
 ```text
-/harness-cli list
-/harness-cli run cli:run --command "/help"
+/harness tasks --capability cli
+/harness prompt --capability cli
+/harness run <tarefa> [--chave valor ...] [--yes] [--dry-run]
+/harness exec --capability cli --clip | --file F | --stdin [--yes] [--dry-run]
 ```
 
-## Arquivos
+Atalhos:
+`/harness cli-list [--filter <texto>]`
 
-- `pack.py`: manifesto (tarefas, atalhos, `DEFAULT_LLM_DENIED`, `prompt_extra`).
-- `classify.py`: classificação `read|write|destructive|denied` (bloqueio fixo, `cli.commands`, padrões embutidos, `cli.default_intent`).
-- `tasks/cli.py`: `cli:run` e `cli:list`.
+## Tarefas
 
-Regra: `/harness` e `/harness-*` nunca rodam por `cli:run`. Comandos privados são
-classificados só no `harness.yaml`. Documentação completa em
-`commands/complements/harness/README.md`, seção "Comandos da CLI (`cli:run`)".
+- `cli:run`
+- `cli:list`
+
+Tarefas de core dispon?veis em qualquer comando: `env:check`, `prompt`.
+
+## Pol?tica
+
+Blocos vindos do LLM n?o executam: (nenhuma).
+
+`plugins.cli.enabled=false` (ou `plugins.harness.capabilities.cli.enabled=false`)
+desabilita a capacidade. O workspace, venv e `harness.yaml` s?o compartilhados pelo
+`/harness`.

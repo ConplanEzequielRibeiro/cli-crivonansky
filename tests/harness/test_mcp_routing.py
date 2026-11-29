@@ -10,12 +10,12 @@ def test_command_for_mapping_and_core():
 
 
 def test_command_for_capability_packs():
-    assert _command_for("shell:run") == "harness-exec"
-    assert _command_for("patch:apply") == "harness-patch"
-    assert _command_for("verify") == "harness-validate"
-    assert _command_for("state:save") == "harness-state"
-    assert _command_for("watch:clip") == "harness-watch"
-    assert _command_for("clean:runs") == "harness-clean"
+    assert _command_for("shell:run") == "harness"
+    assert _command_for("patch:apply") == "harness"
+    assert _command_for("verify") == "harness"
+    assert _command_for("state:save") == "harness"
+    assert _command_for("watch:clip") == "harness"
+    assert _command_for("clean:runs") == "harness"
 
 
 def test_command_for_unknown_falls_back_to_mapping():
