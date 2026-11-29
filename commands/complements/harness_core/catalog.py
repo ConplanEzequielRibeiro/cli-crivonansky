@@ -31,9 +31,11 @@ def load_tasks() -> None:
 
 def load_pack(name: str) -> None:
     """Carrega sob demanda os handlers de um pack específico."""
-    from .packs import _module
+    from .packs import manifests
 
-    _module(name).load_tasks()
+    manifest = manifests().get(name)
+    if manifest is not None and manifest.LOAD_TASKS is not None:
+        manifest.LOAD_TASKS()
 
 
 def dispatch(name: str, ctx, params: dict | None = None):

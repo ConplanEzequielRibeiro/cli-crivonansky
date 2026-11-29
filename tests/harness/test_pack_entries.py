@@ -96,3 +96,11 @@ def test_owner_map_covers_every_manifest_task():
 
     assert set(owner) == expected
     assert len(owner) == 41
+
+
+def test_load_pack_uses_the_manifest_loader():
+    from commands.complements.harness_core import catalog
+
+    catalog.load_pack("harness_exec")
+
+    assert catalog.get_task("shell:run") is not None
