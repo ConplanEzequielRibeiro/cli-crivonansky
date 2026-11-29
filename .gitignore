@@ -23,3 +23,6 @@ commands/complements/harness/workspace/
 
 # Exportacoes da TUI (Ctrl+S)
 crivonansky-output-*.txt
+
+# Config local dos packs (nao versionar)
+crivonansky.local.json

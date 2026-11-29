@@ -5,35 +5,29 @@
 - Entry: `crivonansky.py` — bootstraps registry, context, loader, executor (via `core/bootstrap.py:build_executor()`), then launches TUI.
 - REST API entry: `api_server.py` — FastAPI server exposing command execution over HTTP. Run via `python api_server.py` (or `.\api.ps1` which activates `.venv` first). Options: `--host` (default `127.0.0.1`), `--port` (default `8000`), `--reload`.
 - Run: `python crivonansky.py` (or `.\run.ps1` which activates `.venv` first).
-- Dependencies: `pip install -r requirements.txt` (Python 3.10+).
+- Dependencies: `pip install -r requirements.txt` (Python 3.10+); extras: `requirements-web.txt` (`/web`), `requirements-llm.txt` (`/llm`), `requirements-all.txt`, `requirements-dev.txt` (tests).
 
 ## Architecture
 
 - **`core/`** — framework: `Command` (ABC), `CommandRegistry`, `CLIContext`, `CommandParser` (uses `shlex`), `CommandExecutor` (captures stdout via `io.StringIO`), `load_commands` (dynamic import via `importlib`), and `result_block` (the `crivonansky-result` envelope + clipboard used by `/help`).
 - **`core/run/`** — task runner subsystem (gulp.js-style). `task`, `src`, `dest`, `series`, `parallel`, `watch`, `cmd`. Loads `runfile.py` dynamically. See dedicated section below.
 - **`commands/`** — plugins auto-discovered by `loader.py`. Any `.py` file with a class inheriting `Command` is loaded.
-- **`commands/complements/`** — internal dependencies of plugins (not auto-discovered). Sub-packages: `task_plugin/`, `db_tools_plugin/`, `load_app_plugin/` (includes `VirtualDesktop11.exe` binary), and `harness/` (self-contained harness plugin with its own `.venv`, `vendor/`, `workspace/` and `fixture/`).
+- **`commands/complements/`** — internal dependencies of plugins (not auto-discovered): `task_plugin/`, `db_tools_plugin/`, `work_analysis.py`, and `harness/` (self-contained harness plugin with its own `.venv`, `vendor/`, `workspace/` and `fixture/`).
+- **`core/packs/`** — pack infrastructure: `manifest.py` (`PackManifest`/`SubCommand`), `dispatch.py` (`PackCommand`), `registry.py` (discovers `commands/packs/*/pack.py`) and `config.py` (`crivonansky.json` + `crivonansky.local.json`, stdlib JSON). Shared helpers in `helpers/` (`proc.py`: PowerShell/Docker; `markdown.py`: HTML→Markdown). One command per domain, handlers imported lazily.
 - **TUI** (`tui_app.py` + `tui_log.py` + `tui_logo.py`) — Textual app. Built-in commands `/clear` and `/quit` are handled in TUI, not as plugins. No `on_mount`, `tui_logo.banner()` é escrito no log como texto inicial (arte em caracteres do boneco com cigarro escorado no nome estilizado — versão compacta em telas estreitas — seguida da dica de `/help`); o cabeçalho exibe só o título. Dropdown on `/` key (with descriptions and `Tab` completion), history with `↑`/`↓` (persisted via `platformdirs`; override with `CRIVONANSKY_HISTORY`). A barra de comando é um `TextArea` com quebra automática de linha (`Enter` envia, `Tab` completa); o histórico abre do último comando digitado para o primeiro. `WrappingRichLog` wraps at the panel width, re-renders on resize (reflow), pauses auto-scroll on wheel-up and adds search (`Ctrl+F`), save (`Ctrl+S`), end (`F2`), wrap toggle (`F4`) and clear (`Ctrl+L`). Output export honors `CRIVONANSKY_OUTPUT_DIR`.
-- **Config files** (root JSON): `environment_conf.json`, `workspace_conf.json`, `metrics_report_conf.json` — read by specific plugins.
+- **Config files** (root JSON): `crivonansky.json` is the packs' single config (via `core/packs/config.py`), with the optional non-versioned overlay `crivonansky.local.json`.
 
 ## Commands
 
 | Command | File | Notes |
 |---|---|---|
 | `/help` | `commands/help.py` | Lists commands with each plugin `help_text` inside a `crivonansky-result` block (copied to clipboard) |
-| `/task` | `commands/task.py` | Opens new PowerShell window. Subcommands: `start`, `resume`, `report`. Uses `commands/complements/task_plugin/` |
-| `/environment` | `commands/environment.py` | Docker compose management. Reads `environment_conf.json`; `/environment init [--force]` creates a sample config |
-| `/metrics-report` | `commands/metrics_report.py` | Trimester metrics. Reads `metrics_report_conf.json`. Uses `commands/complements/work_analysis.py` |
-| `/load-app` | `commands/load_app.py` | Launch apps & move to virtual desktops. Reads `workspace_conf.json`. Uses `commands/complements/load_app_plugin/VirtualDesktop11.exe` |
-| `/db-tools` | `commands/db_tools.py` | MySQL dump optimizer/installer. Uses `commands/complements/db_tools_plugin/` |
-| `/container-terminal` | `commands/container_terminal.py` | Opens PowerShell terminal in a Docker container |
-| `/convert-site` | `commands/convert_site.py` | Scrapes a URL to Markdown via `requests` + `BeautifulSoup` |
-| `/site-capture` | `commands/site_capture.py` | Opens a controlled Chrome (Selenium) session, captures current page as Markdown |
-| `/generate-plugin` | `commands/generate_plugin.py` | Scaffolds a new command plugin |
-| `/send-capoeira-host` | `commands/send_capoeira_host.py` | Sends a plain-text prompt to an LLM via the CapoeiraHost API (`--host`, `--port`, `--prompt`, optional `--model`/`--system`/`--new-chat`/`--timeout`) |
-| `/run-git-cmd` | `commands/run_git_cmd.py` | Runs a `git` command in `--root-dir` (command must start with `git`) |
-| `/docker-container-run` | `commands/docker_container_run.py` | Runs a command inside a Linux Docker container via `docker exec ... sh -c` |
-| `/run` | `commands/run_command.py` | Task runner (gulp.js-style). Subcommands: `run <task>`, `--tasks`, `watch <task>`, `init`. Loads tasks from `runfile.py` via `core/run/` |
+| `/desktop` | `commands/packs/desktop/pack.py` | `PLATFORM=win32`. `apps` (apps/workspaces + Virtual Desktop), `task` (start/resume/report/list) e `metrics` (trimestre). `VirtualDesktop11.exe` em `commands/packs/desktop/bin/` (não versionado) |
+| `/docker` | `commands/packs/docker/pack.py` | Ambientes e contêineres: `env list\|start\|stop\|init` (config única), `exec`, `shell`, `logs` |
+| `/db` | `commands/packs/db/pack.py` | Dumps MySQL: `tools --optimize\|--install`. Uses `commands/complements/db_tools_plugin/` |
+| `/web` | `commands/packs/web/pack.py` | Páginas web em Markdown: `convert --site <url>` e `capture start\|capture\|stop`. Handlers em `handlers/` |
+| `/dev` | `commands/packs/dev/pack.py` | Tasks do runfile (`run`, `watch`, `list`, `init`), `git` e scaffold de packs (`plugin`) |
+| `/llm` | `commands/packs/llm/pack.py` | Envia prompt para o CapoeiraHost (`send --prompt`) |
 | `/harness` | `commands/harness.py` | Mapeamento: `code:*`, `db:*`, `docs:*`, `rag:*`, `code:brief`, `knowledge:verify`, `audit:*`, `graph:*` + lifecycle/ask/hooks. Usa `harness/` e `harness_core/` |
 | `/harness-exec` | `commands/harness_exec.py` | Harness · execução (`shell:run`, `py:run`, `docker:exec`, `logs:tail`, `git:run`) |
 | `/harness-patch` | `commands/harness_patch.py` | Harness · patch (`patch:apply`) com encoding/CRLF/BOM |
@@ -172,9 +166,9 @@ FastAPI server that executes CLI commands over HTTP.
 | `GET /health` | Health check — `{"status":"ok"}` |
 | `GET /commands` | Lists all registered commands (`name`, `description`) |
 | `GET /commands/{name}` | Command detail + usage/help (accepts with or without leading `/`) |
-| `POST /execute` | Executes a command line. Body: `{"command": "/environment start dev", "timeout": 5}` |
+| `POST /execute` | Executes a command line. Body: `{"command": "/docker env start dev", "timeout": 5}` |
 
-`POST /execute` response: `{success, output, data, error}`. Uses `shlex` via `CommandExecutor`, identical to the TUI. Status codes: **400** empty command, **404** unknown command, **408** timeout, **200** otherwise (with `success` flag). `timeout` (seconds) is optional for blocking commands (`/run watch`, `/site-capture`).
+`POST /execute` response: `{success, output, data, error}`. Uses `shlex` via `CommandExecutor`, identical to the TUI. Status codes: **400** empty command, **404** unknown command, **408** timeout, **200** otherwise (with `success` flag). `timeout` (seconds) is optional for blocking commands (`/dev run watch`, `/web capture`).
 
 Each request builds a **fresh** executor via `core/bootstrap.py:build_executor()` — state isolation between requests (avoids races in `executor.last_result` and per-command instance state). `importlib` caches modules, so reload cost is low.
 
@@ -208,7 +202,7 @@ def rebuild():
 | `series(...tasks)` | Composite — runs tasks sequentially |
 | `parallel(...tasks)` | Composite — runs tasks concurrently |
 | `watch(patterns, ...tasks, debounce=200)` | Watches files, runs tasks on change |
-| `cmd(command_line)` | Runs a registered CLI command (e.g., `cmd("/environment start dev")`) and returns its data dict `{"success": bool, **data}` (includes `output`); also prints the output |
+| `cmd(command_line)` | Runs a registered CLI command (e.g., `cmd("/docker env start dev")`) and returns its data dict `{"success": bool, **data}` (includes `output`); also prints the output |
 
 ### Modules in `core/run/`
 
@@ -246,9 +240,11 @@ def rebuild():
 ## Key conventions
 
 - **Plugin naming**: kebab-case for command name (`name = "my-command"`), snake_case for filename (`my_command.py`), PascalCase + `Command` suffix for class (`MyCommandCommand`).
-- **Plugin discovery**: any `.py` in `commands/` with a class inheriting `Command` (not `Command` itself) is auto-loaded. Subdirs like `commands/complements/` are NOT auto-discovered.
-- **Config files**: root JSON files (`environment_conf.json`, `workspace_conf.json`, `metrics_report_conf.json`) are read by specific plugins. No shared config loader.
-- **`--help` / `-h`**: intercepted by `CommandExecutor` before `execute()` is called. Plugins override `help_text` class attribute to customize.
+- **Plugin discovery**: any `.py` in `commands/` with a class inheriting `Command` (not `Command` itself) is auto-loaded. Subdirs like `commands/complements/` are NOT auto-discovered; `commands/packs/*/pack.py` is discovered separately by `core/packs/registry.py`.
+- **New commands are packs, not loose plugins**: `commands/*.py` is frozen (only `help.py` and the `harness*` commands, decision D1, live there). Create `commands/packs/<nome>/{pack.py,handlers/*.py}`; `pack.py` exposes `PACK = PackManifest(...)` and handlers implement `def run(pack, args) -> (bool, dict | None)`.
+- **Pack attributes**: `owns_help = True` makes the dispatcher own `--help` (per-subcommand help). Old command names were **removed** (no alias window): scripts and runfiles must use the pack form (`/docker env`, `/dev run`, `/desktop apps`).
+- **Config files**: packs read the single `crivonansky.json` via `core/packs/config.py` (env `CRIVONANSKY_CONFIG`, overlay `crivonansky.local.json`, gitignored). There is no legacy fallback: `docker.environments`, `desktop.workspaces`, `desktop.metrics_file` and `desktop.apps` live only there.
+- **`--help` / `-h`**: intercepted by `CommandExecutor` before `execute()` unless `command.owns_help` is true (packs handle it themselves). Plugins override `help_text` class attribute to customize.
 - **`execute` return contract**: every `execute(args)` must `return (sucesso: bool, dados: dict | None)`. `True` = success, `False` = failure; `dados` is an optional dict with developer-defined info. No code path may return `None` (the executor defensively treats `None` as `(True, None)`). The executor stores the tuple in `executor.last_result` for programmatic use.
 - **`parse_args`**: built into `Command` base class. Handles `--flag value` and `--bool-flag`. Does NOT use `shlex` (the parser in `core/parser.py` uses `shlex` for the command line, but `Command.parse_args` does not).
 - **Output**: commands use `print()` — stdout is captured by `CommandExecutor` via `io.StringIO` and displayed in the TUI's `WrappingRichLog` (automatic line wrapping; no horizontal scroll).
@@ -257,15 +253,16 @@ def rebuild():
 
 ## Windows-specific
 
-- **PowerShell spawning**: several commands open new PowerShell windows via `start powershell -NoExit -Command "..."`. The `task` command also activates the venv before running.
+- **PowerShell spawning**: all new windows go through `core/packs/helpers/proc.py:ps_launch` (`start powershell -NoExit -Command "..."`); `/desktop task` also activates the venv before running, and `ps_launch` refuses to run outside Windows.
 - **Windows paths**: `CommandParser` uses `shlex` with `posix=False` on Windows, so backslashes in `--config C:\...`, `--file`, `--out` and similar are preserved (quotes are stripped).
 - **TUI confirmations**: write tasks use `engine.set_confirm_handler(...)`; the TUI registers a `ConfirmScreen` modal (`y`/`n`) instead of `input()` in the worker thread.
-- **Virtual desktops**: `load-app` uses `commands/complements/load_app_plugin/VirtualDesktop11.exe` (binary committed) to move windows between desktops.
-- **Docker**: `environment` and `container-terminal` commands assume Docker is available.
+- **Virtual desktops**: `/desktop apps` resolves `VirtualDesktop11.exe` in `commands/packs/desktop/bin/` (not versioned) and falls back to the legacy `commands/complements/load_app_plugin/` path.
+- **Docker**: `/docker` (env/exec/shell/logs) assume Docker is available; `start`/`stop` keep the PowerShell window on Windows and capture output elsewhere.
 
 ## Testing
 
 - Run the automated tests with `.venv\Scripts\python.exe -m pytest tests -q` (harness + command + TUI tests).
+- Packs have dedicated coverage: `tests/test_packs_dispatch.py`, `tests/test_packs_loader.py`, `tests/test_packs_config.py`, `tests/test_packs_commands.py`, `tests/test_packs_docker_db.py` and `tests/test_packs_desktop.py`.
 - TUI tests (`tests/test_tui.py`) run headless via `App.run_test` inside `asyncio.run` (no `pytest-asyncio` dependency) and cover wrapping, reflow, search, history and status.
 - Validation is manual: `python crivonansky.py` then type commands.
 - Syntax check: `.venv\Scripts\python.exe -m py_compile <file>`.
@@ -274,6 +271,5 @@ def rebuild():
 
 | File | Used by |
 |---|---|
-| `environment_conf.json` | `/environment` — Docker compose paths |
-| `workspace_conf.json` | `/load-app --workspace` — app launch configs |
-| `metrics_report_conf.json` | `/metrics-report` — metrics file path |
+| `crivonansky.json` | Config única dos packs (`docker.environments`, `desktop.workspaces`, `desktop.metrics_file`, `desktop.apps`, ...); env `CRIVONANSKY_CONFIG` |
+| `crivonansky.local.json` | Overlay local (gitignored) — paths/valores da máquina, merge profundo sobre o base |

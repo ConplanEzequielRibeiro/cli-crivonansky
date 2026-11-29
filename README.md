@@ -32,8 +32,21 @@ Framework de CLI extensível com interface TUI (Terminal User Interface) baseada
 
 ```bash
 cd crivonansky
+
+# base: TUI, task runner e API REST (/docker, /db, /dev, /desktop, harness)
 pip install -r requirements.txt
+
+# extras por área
+pip install -r requirements-web.txt   # /web (convert + capture)
+pip install -r requirements-llm.txt   # /llm send
+
+# ou tudo de uma vez
+pip install -r requirements-all.txt
 ```
+
+Sem o extra `web`, `/web convert` e `/web capture` respondem com a instrução de
+instalação em vez de estourar `ImportError`. O harness tem venv e requirements
+próprios (`commands/complements/harness/requirements.txt`).
 
 ## Execução
 
@@ -79,50 +92,73 @@ Opções: `--host` (default `127.0.0.1`), `--port` (default `8000`), `--reload` 
 | `/help` | Lista os comandos com o texto de ajuda de cada plugin (bloco `crivonansky-result`, copiado para o clipboard) |
 | `/clear` | Limpa a tela |
 | `/quit` | Sai da aplicação |
-| `/task` | Controle de tarefas (start/resume/report) |
-| `/environment` | Gerencia ambientes Docker via docker-compose. Subcomandos: `list`, `start`, `stop`, `init` |
-| `/metrics-report` | Relatório trimestral de métricas |
-| `/load-app` | Lança apps e move para desktops virtuais |
-| `/db-tools` | Otimizador/instalador de dumps MySQL |
-| `/container-terminal` | Terminal PowerShell em container Docker |
-| `/convert-site` | Converte URL para Markdown |
-| `/site-capture` | Captura página via Selenium como Markdown |
-| `/generate-plugin --name <nome>` | Gera um novo plugin de comando |
-| `/send-capoeira-host` | Envia um prompt para um LLM via API do [CapoeiraHost](https://github.com/ezequielrribeiro/capoeira-host) |
-| `/run-git-cmd` | Executa um comando `git` em um diretório raiz informado |
-| `/docker-container-run` | Executa um comando dentro de um container Docker Linux |
-| `/run` | Task runner (gulp.js-style). Subcomandos: `run <task>`, `--tasks`, `watch <task>`, `init` |
+| `/desktop` | Windows: `apps` (apps e workspaces + Virtual Desktop), `task` (start/resume/report/list) e `metrics` (relatório do trimestre) |
+| `/docker` | Ambientes e contêineres Docker: `env` (`list`, `start`, `stop`, `init`), `exec`, `shell`, `logs` |
+| `/db` | Dumps MySQL: `tools` (`--optimize`, `--install`) |
+| `/web` | Páginas web em Markdown: `convert --site <url>` e `capture` (`start`, `capture`, `stop`) |
+| `/dev` | Tasks do runfile (`run`, `watch`, `list`, `init`), `git` e scaffold de packs (`plugin`) |
+| `/llm` | Envia um prompt para um LLM via API do [CapoeiraHost](https://github.com/ezequielrribeiro/capoeira-host) (`send --prompt`) |
 | `/harness` | Harness de desenvolvimento assistido (plugin autocontido). Subcomandos: `install`, `start`, `stop`, `prepare`, `preprocess`, `run`, `exec`, `tasks`, `env:check` |
 | `/harness-cli` | Executa comandos da CLI por bloco `crivonansky` (`cli:run`), com classificação, confirmação e redact. Subcomandos: `run`, `list`, `exec`, `tasks` |
 
-### Ambientes Docker (`/environment`)
+### Packs de domínio
 
-O comando lê `environment_conf.json` na raiz do projeto. Para criar um arquivo de exemplo:
+`/docker`, `/db`, `/web`, `/dev`, `/llm` e `/desktop` agrupam comandos por domínio: **um
+comando, vários subcomandos**, com os handlers importados só quando usados. Os nomes
+antigos (`/environment`, `/docker-container-run`, `/container-terminal`, `/db-tools`,
+`/convert-site`, `/site-capture`, `/run`, `/run-git-cmd`, `/generate-plugin`,
+`/send-capoeira-host`, `/load-app`, `/task`, `/metrics-report`) **foram removidos** —
+scripts e runfiles devem usar a forma de pack (`/docker env`, `/dev run`,
+`/desktop apps`).
 
 ```text
-/environment init
+commands/packs/<nome>/
+  pack.py            # PACK = PackManifest(COMMAND, DESCRIPTION, SUBS, ...)
+  handlers/*.py      # def run(pack, args) -> (sucesso, dados | None)
+```
+
+O scaffold sai de `/dev plugin --name <nome>`.
+
+### Ambientes Docker (`/docker env`)
+
+Os ambientes ficam em `crivonansky.json` (config única dos packs), na seção
+`docker.environments`. Para criar a seção com um exemplo:
+
+```text
+/docker env init
 ```
 
 O arquivo criado tem o formato:
 
 ```json
 {
-  "environments": {
-    "meu-projeto": "C:/caminho/para/o/docker-compose.yml"
+  "version": 1,
+  "docker": {
+    "environments": {
+      "meu-projeto": "C:/caminho/para/o/docker-compose.yml"
+    }
   }
 }
 ```
 
 Cada chave é o nome usado nos demais subcomandos e o valor é o caminho absoluto do
-`docker-compose.yml`. Use barras normais (`C:/...`) ou escape as invertidas (`C:\\...`).
-Se o arquivo já existir, `init` não sobrescreve — use `init --force` para recriá-lo.
+`docker-compose.yml` (ou um objeto `{"compose": "..."}`). Use barras normais (`C:/...`)
+ou escape as invertidas (`C:\\...`). Se a seção já existir, `init` não sobrescreve —
+use `init --force` para recriá-la. Não há mais fallback para `environment_conf.json`:
+a seção `docker.environments` é a única fonte.
 
 ```text
-/environment list                # status dos ambientes e containers
-/environment list --running
-/environment start meu-projeto
-/environment stop meu-projeto
+/docker env list                 # status dos ambientes e containers
+/docker env list --running
+/docker env start meu-projeto
+/docker env stop meu-projeto
+/docker exec --container php-5 --command "php -v"
+/docker shell php-5              # terminal PowerShell no container
+/docker logs php-5 --lines 50
 ```
+
+Os nomes antigos `/environment`, `/docker-container-run` e `/container-terminal` foram
+removidos; use a forma `/docker ...`.
 
 ### Harness (`/harness`)
 
@@ -191,7 +227,7 @@ mesmo pipeline das tarefas (política, confirmação `y/N`, redact, truncamento 
 
 ```text
 /harness-cli list                                   # comandos e classificação de cada um
-/harness-cli run cli:run --command "/environment list"
+/harness-cli run cli:run --command "/docker env list"
 ```
 
 Cada comando é `read`, `write`, `destructive` ou `denied`; comandos destrutivos exigem
@@ -203,19 +239,19 @@ local fica em `cli.commands` no `harness.yaml`. Detalhes em
 
 ```bash
 # Envia um prompt em texto plano para um LLM via CapoeiraHost
-/send-capoeira-host --host 127.0.0.1 --port 8080 --prompt "um texto \"qualquer\""
-/send-capoeira-host --prompt "resuma este texto" --model claude-sonnet --system "seja breve"
+/llm send --host 127.0.0.1 --port 8080 --prompt "um texto \"qualquer\""
+/llm send --prompt "resuma este texto" --model claude-sonnet --system "seja breve"
 
 # Executa um comando git em um diretório raiz (o comando deve iniciar com "git")
-/run-git-cmd --root-dir "C:\projetos\projeto-exemplo" --command "git diff --check"
+/dev git --root-dir "C:\projetos\projeto-exemplo" --command "git diff --check"
 
 # Executa um comando dentro de um container Docker Linux
-/docker-container-run --container php-5 --command "php -v"
+/docker exec --container php-5 --command "php -v"
 ```
 
 Os três comandos imprimem o output na tela do Crivonansky **e** o devolvem em
 `data.output` (`(sucesso, dados)`), permitindo consumir o resultado em fluxos
-criados com `/run` (via `cmd()`).
+criados com `/dev run` (via `cmd()`).
 
 ### Atalhos de teclado
 
@@ -240,6 +276,7 @@ crivonansky/
 │   ├── executor.py        # Orquestração (captura stdout)
 │   ├── loader.py          # Carga dinâmica de plugins
 │   ├── bootstrap.py       # build_executor() — wiring comum (TUI/API)
+│   ├── packs/             # Infra dos packs (manifest, dispatch, registry, config, helpers)
 │   └── run/               # Task runner (gulp.js-style)
 │       ├── __init__.py    # Re-exports públicos
 │       ├── vinyl.py       # Arquivo virtual (VinylFile)
@@ -253,22 +290,17 @@ crivonansky/
 │       ├── watcher.py     # Watch mode (watchdog)
 │       ├── loader.py      # load_runfile() dinâmico
 │       └── api.py         # API pública (task, src, dest, cmd)
-├── commands/              # Plugins (descoberta automática)
+├── commands/              # Comandos
 │   ├── help.py
-│   ├── environment.py
-│   ├── task.py
-│   ├── metrics_report.py
-│   ├── load_app.py
-│   ├── db_tools.py
-│   ├── container_terminal.py
-│   ├── convert_site.py
-│   ├── site_capture.py
-│   ├── generate_plugin.py
-│   ├── send_capoeira_host.py
-│   ├── run_git_cmd.py
-│   ├── docker_container_run.py
-│   ├── run_command.py     # Comando /run
-│   └── harness.py         # Comando /harness
+│   ├── harness.py         # Comando /harness
+│   ├── harness_*.py       # Packs do harness (D1: mantidos como comandos)
+│   └── packs/             # Um comando por domínio
+│       ├── desktop/       # /desktop apps|task|metrics
+│       ├── docker/        # /docker env|exec|shell|logs
+│       ├── db/            # /db tools
+│       ├── web/           # /web convert|capture
+│       ├── dev/           # /dev run|git|plugin
+│       └── llm/           # /llm send
 ├── commands/complements/  # Dependências internas (não auto-descobertas)
 │   ├── task_plugin/
 │   ├── db_tools_plugin/
@@ -282,12 +314,18 @@ crivonansky/
 ├── api.ps1                # Launcher da API (ativa o .venv)
 ├── crivonansky.py         # Entry point
 ├── runfile.py             # Tasks do usuário (opcional)
-└── requirements.txt       # Dependências
+├── crivonansky.json       # Estrutura da config dos packs (versionada)
+├── crivonansky.local.json # Dados da máquina (gitignored)
+├── requirements.txt       # Base
+├── requirements-web.txt   # Extra /web
+├── requirements-llm.txt   # Extra /llm
+├── requirements-all.txt   # Base + extras
+└── requirements-dev.txt   # Base + extras + pytest
 ```
 
 ---
 
-## Task Runner (`/run`)
+## Task Runner (`/dev run`)
 
 O Crivonansky possui um task runner inspirado no gulp.js. Defina tasks em um arquivo `runfile.py` na raiz do projeto:
 
@@ -317,17 +355,20 @@ def dev():
 @task
 def up():
     """Sobe ambiente usando comando existente"""
-    cmd("/environment start dev")
+    cmd("/docker env start dev")
 ```
 
 ### Comandos do task runner
 
 | Comando | Descrição |
 |---|---|
-| `/run init` | Cria um `runfile.py` de exemplo |
-| `/run --tasks` ou `list` | Lista todas as tasks registradas |
-| `/run run <taskname>` | Executa uma task (`default` se omitido) |
-| `/run watch <taskname>` | Executa a task e monitora arquivos |
+| `/dev run init` | Cria um `runfile.py` de exemplo |
+| `/dev run --tasks` ou `list` | Lista todas as tasks registradas |
+| `/dev run <taskname>` | Executa uma task (`default` se omitido) |
+| `/dev run watch <taskname>` | Executa a task e monitora arquivos |
+
+O antigo `/run` foi removido: use `/dev run` (a gramática `run <task>`/`watch <task>`/
+`list`/`init` continua igual).
 
 ### API disponível no runfile.py
 
@@ -362,7 +403,7 @@ Sem clipboard disponível o bloco continua sendo impresso normalmente.
 
 ### Executando comandos
 
-`POST /execute` recebe `{"command": "/environment start dev"}` e retorna `{success, output, data, error}`:
+`POST /execute` recebe `{"command": "/docker env start dev"}` e retorna `{success, output, data, error}`:
 
 ```bash
 curl -X POST http://127.0.0.1:8000/execute \
@@ -382,7 +423,7 @@ curl -X POST http://127.0.0.1:8000/execute \
 - **`success`** — indica sucesso/falha da execução (negócio).
 - **`output`** — texto capturado do `print()` do comando (com markup Rich).
 - **`data`** — dicionário opcional retornado pelo comando; **`error`** — mensagem de falha quando houver.
-- Para comandos bloqueantes (`/run watch`, `/site-capture`), envie `timeout` em segundos: `{"command": "/run watch default", "timeout": 30}`.
+- Para comandos bloqueantes (`/dev run watch`, `/web capture`), envie `timeout` em segundos: `{"command": "/dev run watch default", "timeout": 30}`.
 
 ### Códigos de status
 
@@ -442,33 +483,46 @@ Exemplo de configuração (`.opencode/opencode.jsonc`):
 ### Via comando interno
 
 ```bash
-/generate-plugin --name meu-comando
+/dev plugin --name meu-comando
 ```
 
-Isso cria `commands/meu_comando.py` com a estrutura básica. Reinicie a CLI para usar o novo comando.
+Isso cria `commands/packs/meu_comando/` (`pack.py` + `handlers/main.py`) com o
+subcomando `run`. Reinicie a CLI para usar o novo comando.
 
 ### Manualmente
 
-Crie um arquivo em `commands/` seguindo o modelo:
+Crie um pack em `commands/packs/<nome>/` (`commands/*.py` está congelado para comandos
+novos):
 
 ```python
-from core.command import Command
+# commands/packs/meu_pack/pack.py
+from core.packs.manifest import PackManifest, SubCommand
 
+PACK = PackManifest(
+    COMMAND="meu-comando",
+    DESCRIPTION="Descreva o que este pack faz",
+    SUBS={
+        "run": SubCommand("<args>", "commands.packs.meu_pack.handlers.main:run"),
+    },
+)
+```
 
-class MeuComandoCommand(Command):
-    name = "meu-comando"
-    description = "Descreva o que este comando faz"
-
-    def execute(self, args):
-        print("Executando meu-comando")
+```python
+# commands/packs/meu_pack/handlers/main.py
+def run(pack, args):
+    parsed = pack.parse_args(args)
+    print("Executando meu-comando")
+    return True, {"args": parsed}
 ```
 
 ### Como funciona
 
-- O framework descobre automaticamente classes que herdam de `Command` dentro de `commands/`
-- O nome do comando é prefixado com `/` automaticamente
-- O argumento `args` contém a lista de palavras após o nome do comando
-- `self.context.registry` dá acesso ao registro de comandos
+- `core/packs/registry.py` descobre `commands/packs/*/pack.py` e registra **um**
+  comando por pack
+- Handlers só são importados quando o subcomando é executado
+- O handler recebe `(pack, args)` e devolve `(sucesso: bool, dados: dict | None)`
+- `pack.parse_args(args)` interpreta `--flag valor`; `pack.context.registry` dá acesso
+  ao registro de comandos
 
 ---
 

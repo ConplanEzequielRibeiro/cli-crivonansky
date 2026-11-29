@@ -1,0 +1,170 @@
+"""Packs registrados no executor e comandos legados removidos."""
+
+import os
+import sys
+import types
+
+import pytest
+
+from core.bootstrap import build_executor
+
+PACKS = ("/docker", "/db", "/web", "/dev", "/llm", "/desktop")
+
+
+@pytest.fixture(scope="module")
+def executor():
+    return build_executor()
+
+
+def _run(executor, line):
+    output = executor.execute(line)
+    ok, data = executor.last_result
+    return ok, data, output
+
+
+@pytest.fixture
+def fake_clipboard(monkeypatch):
+    module = types.ModuleType("pyperclip")
+    module.copy = lambda text: None
+    module.paste = lambda: ""
+    monkeypatch.setitem(sys.modules, "pyperclip", module)
+
+
+def test_packs_are_registered(executor):
+    commands = executor.registry.all()
+
+    for name in PACKS:
+        assert name in commands, name
+        assert commands[name].owns_help is True
+
+
+def test_old_plugin_names_are_gone(executor):
+    commands = executor.registry.all()
+
+    for old in (
+        "/environment",
+        "/docker-container-run",
+        "/container-terminal",
+        "/db-tools",
+        "/convert-site",
+        "/site-capture",
+        "/run",
+        "/run-git-cmd",
+        "/generate-plugin",
+        "/send-capoeira-host",
+        "/load-app",
+        "/task",
+        "/metrics-report",
+    ):
+        assert old not in commands, old
+
+
+def test_removed_plugin_files_are_gone():
+    root = os.path.join(os.path.dirname(os.path.dirname(__file__)), "commands")
+    for removed in (
+        "convert_site.py",
+        "site_capture.py",
+        "run_command.py",
+        "run_git_cmd.py",
+        "generate_plugin.py",
+        "send_capoeira_host.py",
+        "environment.py",
+        "docker_container_run.py",
+        "container_terminal.py",
+        "db_tools.py",
+        "load_app.py",
+        "metrics_report.py",
+        "task.py",
+    ):
+        assert not os.path.exists(os.path.join(root, removed)), removed
+
+
+def test_help_lists_only_the_packs(executor, fake_clipboard):
+    ok, data, printed = _run(executor, "/help")
+
+    assert ok is True
+    assert "task: help" in printed
+    for name in PACKS:
+        assert f"{name} - " in printed, name
+    for old in ("/environment - ", "/convert-site - ", "/run - ", "/task - "):
+        assert old not in printed, old
+    assert data["count"] == len(executor.registry.all())
+
+
+def test_dev_run_lists_the_runfile_tasks(executor):
+    ok, data, _ = _run(executor, "/dev run list")
+
+    assert ok is True
+    assert "maintenance" in data["tasks"]
+
+
+def test_dev_run_executes_a_task(executor, tmp_path, monkeypatch):
+    (tmp_path / "runfile.py").write_text(
+        "from core.run import task\n\n\n@task\ndef harmless():\n    return 'ok'\n",
+        encoding="utf-8",
+    )
+    monkeypatch.chdir(tmp_path)
+
+    ok, data, _ = _run(executor, "/dev run harmless")
+
+    assert ok is True
+    assert data == {"task": "harmless"}
+
+
+def test_dev_run_unknown_task_fails(executor, tmp_path, monkeypatch):
+    (tmp_path / "runfile.py").write_text("from core.run import task\n", encoding="utf-8")
+    monkeypatch.chdir(tmp_path)
+
+    ok, data, _ = _run(executor, "/dev run nao-existe")
+
+    assert ok is False
+    assert "não encontrada" in data["error"]
+
+
+def test_dev_git_requires_a_git_command(executor, tmp_path):
+    ok, data, _ = _run(
+        executor, f'/dev git --root-dir "{tmp_path}" --command "rm -rf x"'
+    )
+
+    assert ok is False
+    assert "deve iniciar com 'git'" in data["error"]
+
+
+def test_web_convert_requires_a_url(executor):
+    ok, data, _ = _run(executor, "/web convert")
+
+    assert ok is False
+    assert data["error"] == "informe a URL do site"
+
+
+def test_llm_send_requires_a_prompt(executor):
+    ok, data, _ = _run(executor, "/llm send")
+
+    assert ok is False
+    assert data["error"] == "informe o prompt"
+
+
+def test_web_capture_help_shows_the_subcommands(executor):
+    ok, data, output = _run(executor, "/web capture --help")
+
+    assert ok is True and data == {"help": True}
+    assert "/web capture start | capture | stop [--format md]" in output
+
+
+def test_dev_plugin_generates_a_pack_scaffold(executor, tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+
+    ok, data, _ = _run(executor, "/dev plugin --name demo-pack")
+
+    base = tmp_path / "commands" / "packs" / "demo_pack"
+    assert ok is True
+    assert data["kind"] == "pack"
+    assert (base / "pack.py").is_file()
+    assert (base / "handlers" / "main.py").is_file()
+    pack_source = (base / "pack.py").read_text(encoding="utf-8")
+    assert 'COMMAND="demo-pack"' in pack_source
+    assert "commands.packs.demo_pack.handlers.main:run" in pack_source
+
+    ok, data, _ = _run(executor, "/dev plugin --name demo-pack")
+    assert ok is False
+    assert "já existe" in data["error"]

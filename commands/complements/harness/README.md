@@ -304,7 +304,7 @@ workspace/knowledge/
 | `clean:artifacts` | write | Remove artefatos regeráveis (`knowledge/*`, exceto notas legadas) |
 | `clean:runs` | write | Remove execuções antigas de `runs/` e compacta o `runs.jsonl` |
 | `test:run` / `verify` / `lint` | read | Pipelines do `harness.yaml` |
-| `cli:run` | write | Executa um comando da CLI (`/help`, `/environment list`...) com classificação, confirmação e redact; ver "Comandos da CLI" |
+| `cli:run` | write | Executa um comando da CLI (`/help`, `/docker env list`...) com classificação, confirmação e redact; ver "Comandos da CLI" |
 | `cli:list` | read | Lista os comandos da CLI e a classificação de cada um |
 | `prompt` | read | Prompt do LLM com o catálogo vivo (tarefas/parâmetros/negações atuais), no bloco result copiado para o clipboard |
 
@@ -588,14 +588,14 @@ registro em `runs/` e `crivonansky-result`.
 
 ```text
 /harness-cli run cli:run --command "/help"
-/harness-cli run cli:run --command "/db-tools --install dump.sql" --allow_destructive true
+/harness-cli run cli:run --command "/db tools --install dump.sql" --allow_destructive true
 /harness-cli list [--filter TEXTO]
 ```
 
 ```crivonansky
 harness: 1
 task: cli:run
-params: { command: '/environment list' }
+params: { command: '/docker env list' }
 ```
 
 A linha vai inteira em `command`, com a barra inicial. Ela é interpretada pelo mesmo
@@ -612,14 +612,13 @@ parser da TUI e executada por um executor novo a cada chamada.
 
 O primeiro critério que casar vence:
 
-1. **bloqueio fixo**: `/harness`, `/harness-*` e `/container-terminal` nunca rodam por
+1. **bloqueio fixo**: `/harness`, `/harness-*` e `/docker shell` nunca rodam por
    `cli:run`, qualquer que seja a origem ou a configuração (a tarefa não é uma porta
    para contornar `policy.llm_denied_tasks`);
 2. `cli.commands` do `harness.yaml`;
-3. padrões embutidos, só para comandos versionados (`/help`, `/metrics-report`,
-   `/convert-site`, `/environment`, `/db-tools`, `/run`, `/run-git-cmd`,
-   `/docker-container-run`, `/generate-plugin`; `/site-capture`, `/load-app`, `/task` e
-   `/send-capoeira-host` ficam `denied`);
+3. padrões embutidos, só para comandos versionados (`/help`, `/docker`, `/db`, `/web`,
+   `/dev`; `/desktop` e `/llm` ficam `denied` por padrão). As regras aceitam o par
+   subcomando+verbo, ex. `env list` (read) vs `env start` (write);
 4. `cli.default_intent` (padrão `write`: comando sem classificação nunca é leitura).
 
 ```yaml
@@ -632,7 +631,10 @@ cli:
       destructive_when: ["--apagar"]
       denied_when: [watch]
       reason: "texto exibido na recusa"
-    /site-capture: write           # libera um comando negado por padrão
+    /desktop: write                # libera um comando negado por padrão
+    /docker:
+      default: write
+      read_when: ["env list"]      # par subcomando+verbo também casa
 ```
 
 Precedência das regras por argumento: `denied_when` → `destructive_when` → `read_when` →
@@ -659,8 +661,8 @@ Classes inválidas viram `write`.
 - **`exec` por pack.** `/harness-cli exec` executa só as tarefas do pack e as de `core`.
   Para misturar `cli:run` com outras tarefas num mesmo bloco, use `watch:clip`, que roteia
   qualquer pack.
-- Comandos que abrem janelas ou esperam entrada (`/task`, `/load-app`, `/site-capture`,
-  `/container-terminal`) não devem ser liberados: travam o worker da TUI.
+- Comandos que abrem janelas ou esperam entrada (`/desktop apps`, `/desktop task`,
+  `/web capture`, `/docker shell`) não devem ser liberados: travam o worker da TUI.
 
 ## Privacidade (`policy.redact`)
 

@@ -1,67 +1,120 @@
+"""/docker env: config única (crivonansky.json), sem fallback legado."""
+
 import json
-import os
-import sys
 
 import pytest
 
-ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-if ROOT not in sys.path:
-    sys.path.insert(0, ROOT)
-
-from commands.environment import EnvironmentCommand, SAMPLE_CONFIG
+from commands.packs.docker.handlers import env
+from core.packs import config as conf
 
 
 @pytest.fixture
-def command(tmp_path, monkeypatch):
-    config = tmp_path / "environment_conf.json"
-    monkeypatch.setattr(EnvironmentCommand, "_config_path", lambda self: str(config))
-    return EnvironmentCommand(), config
+def config_file(tmp_path, monkeypatch):
+    path = tmp_path / "crivonansky.json"
+    monkeypatch.setenv("CRIVONANSKY_CONFIG", str(path))
+    return path
 
 
-def test_init_creates_sample_config(command, capsys):
-    cmd, config = command
+def test_init_creates_the_section_in_the_local_overlay(config_file, capsys):
+    ok, data = env.run(None, ["init"])
 
-    ok, data = cmd.execute(["init"])
-
+    local = config_file.with_name("crivonansky.local.json")
     assert ok is True
-    assert data == {"path": str(config), "created": True}
-    payload = json.loads(config.read_text(encoding="utf-8"))
-    assert payload == SAMPLE_CONFIG
-    assert cmd.environments == SAMPLE_CONFIG["environments"]
-    assert "environment_conf.json criado" in capsys.readouterr().out
+    assert data == {"path": str(local), "created": True}
+    payload = json.loads(local.read_text(encoding="utf-8"))
+    assert payload == {"docker": {"environments": env.SAMPLE_ENVIRONMENTS}}
+    # a estrutura versionada não recebe dados da máquina
+    assert not config_file.exists()
+    out = capsys.readouterr().out
+    assert "docker.environments criado" in out
+    assert "/docker env list" in out
 
 
-def test_init_keeps_existing_config_without_force(command, capsys):
-    cmd, config = command
+def test_init_keeps_existing_environments_without_force(config_file, capsys):
     existing = {"dev": "C:/dev/docker-compose.yml"}
-    config.write_text(json.dumps({"environments": existing}), encoding="utf-8")
-    cmd.environments = dict(existing)
+    local = config_file.with_name("crivonansky.local.json")
+    local.write_text(
+        json.dumps({"docker": {"environments": existing}}), encoding="utf-8"
+    )
 
-    ok, data = cmd.execute(["init"])
+    ok, data = env.run(None, ["init"])
 
     assert ok is False
     assert "já existe" in data["error"]
-    assert json.loads(config.read_text(encoding="utf-8"))["environments"] == existing
-    assert "/environment init --force" in capsys.readouterr().out
+    payload = json.loads(local.read_text(encoding="utf-8"))
+    assert payload["docker"]["environments"] == existing
+    assert "/docker env init --force" in capsys.readouterr().out
 
 
-def test_init_force_overwrites_existing_config(command):
-    cmd, config = command
-    config.write_text('{"environments": {"dev": "C:/dev/docker-compose.yml"}}', encoding="utf-8")
-    cmd.environments = {"dev": "C:/dev/docker-compose.yml"}
+def test_init_force_overwrites_and_preserves_other_sections(config_file):
+    local = config_file.with_name("crivonansky.local.json")
+    local.write_text(
+        json.dumps(
+            {
+                "llm": {"port": 8080},
+                "docker": {"environments": {"dev": "C:/dev.yml"}},
+            }
+        ),
+        encoding="utf-8",
+    )
 
-    ok, _ = cmd.execute(["init", "--force"])
+    ok, _ = env.run(None, ["init", "--force"])
 
     assert ok is True
-    assert json.loads(config.read_text(encoding="utf-8")) == SAMPLE_CONFIG
-    assert "dev" not in cmd.environments
+    payload = json.loads(local.read_text(encoding="utf-8"))
+    assert payload["docker"]["environments"] == env.SAMPLE_ENVIRONMENTS
+    assert payload["llm"] == {"port": 8080}
 
 
-def test_list_suggests_init_when_no_environments(command, capsys):
-    cmd, _ = command
-
-    ok, data = cmd.execute(["list"])
+def test_list_suggests_init_when_no_environments(config_file, capsys):
+    ok, data = env.run(None, ["list"])
 
     assert ok is True
     assert data == {"environments": {}}
-    assert "/environment init" in capsys.readouterr().out
+    assert "/docker env init" in capsys.readouterr().out
+
+
+def test_list_reads_the_section(config_file):
+    config_file.write_text(
+        json.dumps({"docker": {"environments": {"dev": "C:/nao-existe.yml"}}}),
+        encoding="utf-8",
+    )
+
+    ok, data = env.run(None, ["list"])
+
+    assert ok is True
+    assert data == {"environments": {"dev": "MISSING"}}
+
+
+def test_start_rejects_unknown_environment(config_file):
+    config_file.write_text(
+        json.dumps({"docker": {"environments": {"dev": "C:/dev.yml"}}}),
+        encoding="utf-8",
+    )
+
+    ok, data = env.run(None, ["start", "nao-existe"])
+
+    assert ok is False
+    assert data["invalid_envs"] == ["nao-existe"]
+
+
+def test_environments_accept_object_values(config_file):
+    config_file.write_text(
+        json.dumps(
+            {
+                "docker": {
+                    "environments": {
+                        "a": {"compose": "C:/a.yml"},
+                        "b": {"path": "C:/b.yml"},
+                        "c": 1,
+                    }
+                }
+            }
+        ),
+        encoding="utf-8",
+    )
+
+    assert conf.docker_environments() == {
+        "a": "C:/a.yml",
+        "b": "C:/b.yml",
+    }

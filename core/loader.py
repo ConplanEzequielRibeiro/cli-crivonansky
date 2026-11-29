@@ -4,6 +4,7 @@ import importlib
 import inspect
 
 from core.command import Command
+from core.packs.registry import load_packs
 
 # Raiz do projeto (diretório que contém `core/` e `commands/`), para que o
 # loader não dependa do diretório atual.
@@ -34,3 +35,6 @@ def load_commands(registry, context, package="commands"):
                     if not name.startswith("/"):
                         name = f"/{name}"
                     registry.register(name, instance)
+
+    # Packs: um comando por domínio (+ aliases deprecados), em commands/packs/.
+    load_packs(registry, context)

@@ -66,7 +66,7 @@ def test_run_read_task_builds_params_without_yes(monkeypatch):
     monkeypatch.setattr(mcp_server, "_catalog", lambda: _fake_catalog("read"))
     captured = {}
 
-    def fake_invoke(argv, stdin_text=None):
+    def fake_invoke(argv, stdin_text=None, command=None):
         captured["argv"] = argv
         return "ok", False
 
@@ -91,7 +91,7 @@ def test_run_list_param_is_joined_with_commas(monkeypatch):
     monkeypatch.setattr(mcp_server, "_catalog", lambda: _fake_catalog("read"))
     captured = {}
 
-    def fake_invoke(argv, stdin_text=None):
+    def fake_invoke(argv, stdin_text=None, command=None):
         captured["argv"] = argv
         return "ok", False
 
@@ -124,7 +124,7 @@ def test_run_write_task_passes_yes_when_enabled(monkeypatch):
     monkeypatch.setattr(mcp_server, "ALLOW_WRITE", True)
     captured = {}
 
-    def fake_invoke(argv, stdin_text=None):
+    def fake_invoke(argv, stdin_text=None, command=None):
         captured["argv"] = argv
         return "ok", False
 
@@ -149,7 +149,7 @@ def test_run_without_catalog_still_runs_and_never_auto_confirms(monkeypatch):
     monkeypatch.setattr(mcp_server, "_catalog", lambda: None)
     captured = {}
 
-    def fake_invoke(argv, stdin_text=None):
+    def fake_invoke(argv, stdin_text=None, command=None):
         captured["argv"] = argv
         return "ok", False
 
@@ -173,7 +173,7 @@ def test_exec_requires_a_block(monkeypatch):
 def test_exec_forwards_stdin(monkeypatch):
     captured = {}
 
-    def fake_invoke(argv, stdin_text=None):
+    def fake_invoke(argv, stdin_text=None, command=None):
         captured["argv"] = argv
         captured["stdin"] = stdin_text
         return "ok", False
@@ -191,7 +191,7 @@ def test_exec_forwards_stdin(monkeypatch):
 def test_ask_builds_context_and_budget(monkeypatch):
     captured = {}
 
-    def fake_invoke(argv, stdin_text=None):
+    def fake_invoke(argv, stdin_text=None, command=None):
         captured["argv"] = argv
         return "prompt", False
 

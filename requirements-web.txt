@@ -1,0 +1,6 @@
+# Extra /web: convert (requests + BeautifulSoup + markdownify) e capture (Selenium).
+-r requirements.txt
+requests==2.32.3
+beautifulsoup4==4.13.4
+markdownify==1.2.2
+selenium==4.45.0

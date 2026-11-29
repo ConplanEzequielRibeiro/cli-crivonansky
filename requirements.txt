@@ -1,21 +1,14 @@
-annotated-doc==0.0.4
-beautifulsoup4==4.13.4
-colorama==0.4.6
-fastapi==0.116.1
-linkify-it-py==2.1.0
-markdown-it-py==4.2.0
-markdownify==1.2.2
-mdit-py-plugins==0.6.1
-mdurl==0.1.2
-platformdirs==4.10.0
-Pygments==2.20.0
-requests==2.32.3
-selenium==4.45.0
-rich==15.0.0
-shellingham==1.5.4
+# Dependências base do Crivonansky (TUI, task runner e API REST).
+#
+# Extras por área:
+#   pip install -r requirements-web.txt   # /web (convert + capture)
+#   pip install -r requirements-llm.txt   # /llm send
+# Instalação completa: pip install -r requirements-all.txt
+# Desenvolvimento/testes: pip install -r requirements-dev.txt
 textual==8.2.7
-typer==0.26.7
-typing_extensions==4.15.0
-uc-micro-py==2.0.0
-uvicorn==0.35.0
+rich==15.0.0
+platformdirs==4.10.0
 watchdog==6.0.0
+fastapi==0.116.1
+uvicorn==0.35.0
+pydantic==2.13.5

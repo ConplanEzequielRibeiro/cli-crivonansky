@@ -29,6 +29,11 @@ Criar um framework de CLI em Python com as seguintes capacidades:
 - Injeção de dependências via contexto
 - Interface semi-gráfica (TUI) baseada em Textual
 
+> **Estado atual (pós-packs):** os comandos de domínio são *packs* (`/docker`, `/db`,
+> `/web`, `/dev`, `/llm`, `/desktop`) descobertos em `commands/packs/*/pack.py`;
+> `commands/*.py` ficou restrito a `/help` e aos 8 comandos do harness. Detalhes em
+> [`docs/plano-packs.md`](docs/plano-packs.md).
+
 ### Motivação
 
 - Facilitar criação de ferramentas CLI reutilizáveis
@@ -84,13 +89,15 @@ crivonansky/
 │   ├── context.py     # Injeção de dependências
 │   ├── parser.py      # Parsing de entrada
 │   ├── executor.py    # Orquestração
-│   ├── loader.py      # Carga dinâmica de plugins
+│   ├── loader.py      # Carga dinâmica (plugins + packs)
+│   ├── packs/         # Infra dos packs (manifest, dispatch, registry, config, helpers)
 │   └── bootstrap.py   # build_executor() — wiring comum (TUI/API)
-├── commands/          # Plugins (descoberta automática)
-│   ├── *.py           # Comandos individuais
-│   └── complements/   # Dependências internas dos plugins
+├── commands/          # /help e os 8 comandos do harness
+│   ├── packs/         # Um comando por domínio (docker, db, web, dev, llm, desktop)
+│   └── complements/   # Dependências internas dos comandos
+├── crivonansky.json   # Estrutura da config (versionada)
+├── crivonansky.local.json # Dados da máquina (gitignored)
 ├── api_server.py      # API REST (FastAPI)
-├── *.json             # Arquivos de configuração
 └── crivonansky.py     # Entry point
 ```
 
@@ -179,11 +186,11 @@ A API REST expõe a execução de comandos da CLI via HTTP, usando o mesmo parse
 Requisição:
 
 ```json
-{"command": "/environment start dev", "timeout": 30}
+{"command": "/docker env start dev", "timeout": 30}
 ```
 
 - `command` (obrigatório) — linha de comando como digitada na TUI.
-- `timeout` (opcional) — segundos; para comandos bloqueantes (`/run watch`, `/site-capture`).
+- `timeout` (opcional) — segundos; para comandos bloqueantes (`/dev run watch`, `/web capture`).
 
 Resposta: `{success, output, data, error}`.
 
@@ -293,71 +300,75 @@ Cada requisição cria um executor **novo** via `core/bootstrap.py:build_executo
 
 ## ⚙️ Arquivos de Configuração
 
-O framework suporta arquivos JSON na raiz do projeto para configurar comandos específicos:
+Os packs leem um único `crivonansky.json` na raiz (estrutura versionada), com
+overlay `crivonansky.local.json` (gitignored) para valores da máquina. Precedência:
+`--config` → `CRIVONANSKY_CONFIG` → `./crivonansky.json`; o overlay é aplicado por
+merge profundo.
 
-| Arquivo | Comando | Propósito |
-|---|---|---|
-| `metrics_report_conf.json` | `metrics-report` | Define o caminho padrão do arquivo de métricas |
-| `environment_conf.json` | `environment` | Define os ambientes Docker disponíveis |
-
-### Formato dos arquivos
-
-```json
-{
-  "metrics_file": "caminho/para/metrics.json"
-}
-```
+| Seção | Usada por |
+|---|---|
+| `docker.environments` | `/docker env` |
+| `desktop.workspaces` | `/desktop apps --workspace` |
+| `desktop.metrics_file` | `/desktop metrics` |
+| `desktop.apps` | `/desktop apps --app` |
 
 ```json
 {
-  "environments": {
-    "nome": "caminho/para/docker-compose.yml"
+  "docker": { "environments": { "nome": "C:/caminho/docker-compose.yml" } },
+  "desktop": {
+    "workspaces": { "dev": { "apps": [{ "app": "chrome", "desktop": 2 }] } },
+    "metrics_file": "C:/metricas.json",
+    "apps": { "editor": "C:/editor.exe" }
   }
 }
 ```
 
-O subcomando `/environment init` gera esse arquivo de exemplo na raiz do projeto. Se o
-arquivo já existir, ele não é sobrescrito; use `/environment init --force` para recriá-lo.
+`/docker env init` grava `docker.environments` no overlay local (dados da máquina);
+use `--force` para sobrescrever. Não há mais arquivos `*_conf.json` por plugin.
 
 ---
 
-## 🔌 Exemplo de Plugin (Pseudo-código Python)
+## 🔌 Exemplo de Pack (Pseudo-código Python)
 
-Abaixo um exemplo de como criar um novo plugin de comando para o framework:
+Comandos novos são **packs** (`commands/*.py` está congelado). Exemplo:
 
 ```python
-# commands/user_create.py
+# commands/packs/user/pack.py
+from core.packs.manifest import PackManifest, SubCommand
 
-from core.command import Command
+PACK = PackManifest(
+    COMMAND="user",
+    DESCRIPTION="Operações de usuário",
+    SUBS={
+        "create": SubCommand(
+            "--name <nome>", "commands.packs.user.handlers.create:run"
+        ),
+    },
+)
+```
 
+```python
+# commands/packs/user/handlers/create.py
+def run(pack, args):
+    parsed = pack.parse_args(args)
+    name = parsed.get("name", "default")
 
-class UserCreateCommand(Command):
-    name = "user-create"
-    description = "Cria um novo usuário"
-    help_text = "Uso: /user-create --name <nome>"
-
-    def execute(self, args):
-        # args é uma lista de strings vindas do CLI
-        # Exemplo: user-create --name Ezequiel
-
-        parsed_args = self.parse_args(args)
-
-        name = parsed_args.get("name", "default")
-
-        print(f"Usuário criado: {name}")
+    print(f"Usuário criado: {name}")
+    return True, {"name": name}
 ```
 
 ### 📌 Como funciona
 
-- O plugin é apenas uma classe que herda de `Command`
-- O framework descobre automaticamente via loader
-- `execute(args)` recebe parâmetros do CLI
-- `self.context` pode ser usado para acessar registry, config, etc.
+- `core/packs/registry.py` descobre `commands/packs/*/pack.py` e registra **um**
+  comando por pack; os handlers são importados só quando o subcomando roda
+- O handler recebe `(pack, args)` e devolve `(sucesso: bool, dados: dict | None)`
+- `pack.context` dá acesso ao registry/executor (ex.: `cmd()` do task runner)
+- O loader antigo (classe `Command` em `commands/`) continua valendo para o harness
 
 ### ▶️ Uso
 
 ```bash
-user-create --name ezequiel
+/user create --name ezequiel
 ```
 
 Saída:

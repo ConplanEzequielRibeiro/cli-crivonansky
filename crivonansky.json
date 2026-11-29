@@ -1,0 +1,11 @@
+{
+  "version": 1,
+  "docker": {
+    "environments": {}
+  },
+  "desktop": {
+    "workspaces": {},
+    "apps": {},
+    "metrics_file": ""
+  }
+}

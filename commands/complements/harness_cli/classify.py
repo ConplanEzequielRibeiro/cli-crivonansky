@@ -3,7 +3,7 @@
 Funções puras: não importam handlers nem o registro de comandos. A ordem de
 resolução (a primeira que casar vence) é:
 
-1. bloqueio fixo (``/harness``, ``/harness-*``, ``/container-terminal``), que
+1. bloqueio fixo (``/harness``, ``/harness-*`` e ``/docker shell``), que
    nenhuma configuração libera;
 2. ``cli.commands`` do ``harness.yaml``;
 3. padrões embutidos (somente comandos versionados no repositório);
@@ -29,32 +29,28 @@ _RELEASE_HINT = "negado por padrão; libere em cli.commands do harness.yaml"
 # ``harness.yaml`` (cli.commands), nunca aqui.
 BUILTIN = {
     "/help": {"default": "read"},
-    "/metrics-report": {"default": "read"},
-    "/convert-site": {"default": "read"},
-    "/environment": {"default": "write", "read_when": ["list"]},
-    "/db-tools": {"default": "write", "destructive_when": ["--install"]},
-    "/run": {
+    "/docker": {
         "default": "write",
-        "read_when": ["--tasks", "list"],
-        "denied_when": ["watch"],
-        "reason": "`watch` bloqueia até ser interrompido",
+        "read_when": ["env list", "logs"],
     },
-    "/run-git-cmd": {"default": "write"},
-    "/docker-container-run": {"default": "write"},
-    "/generate-plugin": {"default": "write"},
-    "/site-capture": {
-        "default": "denied",
+    "/db": {"default": "write", "destructive_when": ["--install"]},
+    "/web": {
+        "default": "read",
+        "denied_when": ["capture"],
         "reason": f"sessão de navegador interativa; {_RELEASE_HINT}",
     },
-    "/load-app": {
+    "/dev": {
+        "default": "write",
+        "read_when": ["run list", "--tasks"],
+        "denied_when": ["run watch"],
+        "reason": "`watch` bloqueia até ser interrompido",
+    },
+    "/desktop": {
         "default": "denied",
+        "read_when": ["metrics"],
         "reason": f"abre janelas na área de trabalho; {_RELEASE_HINT}",
     },
-    "/task": {
-        "default": "denied",
-        "reason": f"abre uma janela própria; {_RELEASE_HINT}",
-    },
-    "/send-capoeira-host": {
+    "/llm": {
         "default": "denied",
         "reason": f"envia o conteúdo a outro LLM; {_RELEASE_HINT}",
     },
@@ -72,13 +68,14 @@ def _norm(name: str) -> str:
     return "/" + str(name or "").strip().lstrip("/").lower()
 
 
-def _fixed_denial(key: str) -> str | None:
+def _fixed_denial(key: str, args: list[str] | None = None) -> str | None:
     if key == "/harness" or key.startswith("/harness-"):
         return (
             "comando do harness: use o bloco da tarefa correspondente "
             "(cli:run não contorna a política)"
         )
-    if key == "/container-terminal":
+    lowered = [str(arg).lower() for arg in (args or [])]
+    if key == "/docker" and lowered[:1] == ["shell"]:
         return "terminal interativo: só o usuário"
     return None
 
@@ -126,16 +123,21 @@ def _tokens(value) -> list[str]:
 
 
 def _matches(tokens: list[str], args: list[str]) -> bool:
-    """Subcomando (primeiro argumento) ou flag ``--x`` presente entre os argumentos."""
+    """Token = subcomando (``env``), par de subcomandos (``env list``) ou flag.
+
+    Com packs, o primeiro argumento é o subcomando e o verbo vem depois; por isso
+    o par ``"<sub> <verbo>"`` também é comparado.
+    """
     lowered = [str(arg).lower() for arg in args]
     first = lowered[0] if lowered else None
+    pair = " ".join(lowered[:2]) if len(lowered) >= 2 else None
     flags = {arg.split("=", 1)[0] for arg in lowered if arg.startswith("--")}
     for token in tokens:
         token = token.lower()
         if token.startswith("--"):
             if token in flags:
                 return True
-        elif first == token:
+        elif first == token or (pair is not None and token == pair):
             return True
     return False
 
@@ -191,7 +193,7 @@ def _resolve(spec: dict, args: list[str], source: str) -> Classification:
 def classify(name: str, args: list[str], config: dict) -> Classification:
     """Classificação efetiva de ``name`` chamado com ``args``."""
     key = _norm(name)
-    fixed = _fixed_denial(key)
+    fixed = _fixed_denial(key, args)
     if fixed:
         return Classification("denied", fixed, "bloqueio fixo")
 

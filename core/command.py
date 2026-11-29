@@ -8,6 +8,9 @@ class Command(ABC):
     name: str = ""
     description: str = ""
     help_text: str = ""
+    # True: o comando trata --help/-h sozinho (packs com subcomandos). False:
+    # o executor intercepta e responde com get_usage() antes de execute().
+    owns_help: bool = False
 
     def __init__(self):
         self.context = None

@@ -38,7 +38,9 @@ class CommandExecutor:
             self.last_result = (False, {"error": "comando não encontrado"})
             return "[red]Comando não encontrado[/red]"
 
-        if any(arg in ("--help", "-h") for arg in args):
+        if not getattr(command, "owns_help", False) and any(
+            arg in ("--help", "-h") for arg in args
+        ):
             self.last_result = (True, {"help": True})
             return command.get_usage()
 

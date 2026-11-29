@@ -229,7 +229,7 @@ def test_harness_commands_are_never_run(tmp_path, fakes, origin_user):
 def test_denied_builtin_is_refused_without_confirmation(tmp_path, fakes):
     asked = _confirm(True)
 
-    text, status = _engine(tmp_path).handle_block(_block("cli:run", command="/send-capoeira-host --prompt x"))
+    text, status = _engine(tmp_path).handle_block(_block("cli:run", command="/llm send --prompt x"))
 
     assert status == "denied"
     assert "cli.commands" in text

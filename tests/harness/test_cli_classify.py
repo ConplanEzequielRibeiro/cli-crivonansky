@@ -15,23 +15,30 @@ def _cfg(commands=None, **cli):
 
 
 def test_fixed_block_ignores_harness_yaml():
-    config = _cfg({"/harness": "read", "/harness-exec": "read", "/container-terminal": "write"})
+    config = _cfg(
+        {"/harness": "read", "/harness-exec": "read", "/docker": "read"}
+    )
 
-    for name in ("/harness", "/harness-exec", "/harness-cli", "/harness-novo", "/container-terminal"):
+    for name in ("/harness", "/harness-exec", "/harness-cli", "/harness-novo"):
         result = classify(name, [], config)
         assert result.intent == "denied", name
         assert result.source == "bloqueio fixo"
 
+    shell = classify("/docker", ["shell", "php-5"], config)
+    assert shell.intent == "denied"
+    assert shell.source == "bloqueio fixo"
+
 
 def test_fixed_block_survives_case_and_slash_variations():
-    for name in ("/HARNESS-EXEC", "//harness", "  /Harness  ", "/Container-Terminal"):
+    for name in ("/HARNESS-EXEC", "//harness", "  /Harness  "):
         assert classify(name, [], {}).intent == "denied", name
+    assert classify("/DOCKER", ["SHELL", "php-5"], {}).intent == "denied"
 
 
 def test_harness_yaml_overrides_builtin():
     assert classify("/help", [], {}).intent == "read"
     assert classify("/help", [], _cfg({"/help": "write"})).intent == "write"
-    assert classify("/metrics-report", [], _cfg({"/help": "write"})).intent == "read"
+    assert classify("/desktop", ["metrics"], _cfg({"/help": "write"})).intent == "read"
 
 
 def test_yaml_key_without_slash_and_case_is_accepted():
@@ -48,35 +55,43 @@ def test_unknown_command_is_write_never_read():
     assert classify("/meu-comando", [], _cfg(default_intent="denied")).intent == "denied"
 
 
-def test_environment_read_only_for_list():
-    assert classify("/environment", ["list"], {}).intent == "read"
-    assert classify("/environment", ["list", "--running"], {}).intent == "read"
-    assert classify("/environment", ["start", "dev"], {}).intent == "write"
-    assert classify("/environment", [], {}).intent == "write"
+def test_docker_env_read_only_for_list():
+    assert classify("/docker", ["env", "list"], {}).intent == "read"
+    assert classify("/docker", ["env", "list", "--running"], {}).intent == "read"
+    assert classify("/docker", ["env", "start", "dev"], {}).intent == "write"
+    assert classify("/docker", [], {}).intent == "write"
+    assert classify("/docker", ["logs", "php-5"], {}).intent == "read"
 
 
-def test_db_tools_install_is_destructive_optimize_is_write():
-    install = classify("/db-tools", ["--install", "dump.sql"], {})
+def test_db_install_is_destructive_optimize_is_write():
+    install = classify("/db", ["tools", "--install", "dump.sql"], {})
 
     assert install.intent == "destructive"
     assert install.reason
-    assert classify("/db-tools", ["--optimize", "dump.sql"], {}).intent == "write"
-    assert classify("/db-tools", ["--optimize", "x.sql", "--install"], {}).intent == "destructive"
+    assert classify("/db", ["tools", "--optimize", "dump.sql"], {}).intent == "write"
+    assert classify("/db", ["tools", "--optimize", "x.sql", "--install"], {}).intent == "destructive"
 
 
-def test_run_watch_is_denied_tasks_flag_is_read():
-    assert classify("/run", ["watch", "default"], {}).intent == "denied"
-    assert classify("/run", ["--tasks"], {}).intent == "read"
-    assert classify("/run", ["list"], {}).intent == "read"
-    assert classify("/run", ["run", "build"], {}).intent == "write"
+def test_dev_run_watch_is_denied_tasks_flag_is_read():
+    assert classify("/dev", ["run", "watch", "default"], {}).intent == "denied"
+    assert classify("/dev", ["run", "--tasks"], {}).intent == "read"
+    assert classify("/dev", ["run", "list"], {}).intent == "read"
+    assert classify("/dev", ["run", "build"], {}).intent == "write"
 
 
 def test_interactive_builtins_are_denied_but_releasable():
-    for name in ("/site-capture", "/load-app", "/task", "/send-capoeira-host"):
-        denied = classify(name, [], {})
-        assert denied.intent == "denied", name
+    cases = [
+        ("/web", ["capture", "start"]),
+        ("/desktop", []),
+        ("/desktop", ["apps", "--workspace", "dev"]),
+        ("/desktop", ["task", "start", "X"]),
+        ("/llm", ["send", "--prompt", "x"]),
+    ]
+    for name, args in cases:
+        denied = classify(name, args, {})
+        assert denied.intent == "denied", (name, args)
         assert "cli.commands" in denied.reason
-        assert classify(name, [], _cfg({name: "write"})).intent == "write", name
+        assert classify(name, args, _cfg({name: "write"})).intent == "write", name
 
 
 def test_rule_precedence_denied_then_destructive_then_read():
@@ -102,6 +117,15 @@ def test_flag_with_value_matches_and_subcommand_only_in_first_position():
     assert classify("/meu", ["start", "list"], config).intent == "write"
 
 
+def test_subcommand_pair_matches_pack_style_args():
+    config = _cfg({"/meu": {"default": "write", "read_when": ["run list"]}})
+
+    assert classify("/meu", ["run", "list"], config).intent == "read"
+    assert classify("/meu", ["RUN", "LIST", "x"], config).intent == "read"
+    assert classify("/meu", ["run", "build"], config).intent == "write"
+    assert classify("/meu", ["run"], config).intent == "write"
+
+
 def test_string_rule_value_is_accepted():
     config = _cfg({"/meu": {"default": "write", "destructive_when": "--apagar"}})
 
@@ -125,12 +149,18 @@ def test_mapping_without_default_is_write():
 
 
 def test_describe_summarizes_rules():
-    label, note = describe("/db-tools", {})
+    label, note = describe("/db", {})
     assert label == "write; destructive: --install"
 
-    label, note = describe("/run", {})
-    assert label == "write; denied: watch; read: --tasks, list"
+    label, note = describe("/dev", {})
+    assert label == "write; denied: run watch; read: run list, --tasks"
     assert "watch" in note
+
+    label, note = describe("/docker", {})
+    assert label == "write; read: env list, logs"
+
+    label, note = describe("/web", {})
+    assert label == "read; denied: capture"
 
     label, note = describe("/harness-exec", {})
     assert label == "denied"
