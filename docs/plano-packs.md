@@ -248,7 +248,7 @@ Efeito nos runfiles (não versionado — migrar na W6):
 ```python
 @task
 def day_start():
-    return series(cmd("/docker env start php5"), cmd("/desktop apps --workspace sgg"))
+    return series(cmd("/docker env start --env php5"), cmd("/desktop apps --workspace sgg"))
 ```
 
 ---

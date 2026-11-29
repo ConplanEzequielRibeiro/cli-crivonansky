@@ -150,11 +150,11 @@ a seção `docker.environments` é a única fonte.
 ```text
 /docker env list                 # status dos ambientes e containers
 /docker env list --running
-/docker env start meu-projeto
-/docker env stop meu-projeto
+/docker env start --env meu-projeto
+/docker env stop --env meu-projeto
 /docker exec --container php-5 --command "php -v"
-/docker shell php-5              # terminal PowerShell no container
-/docker logs php-5 --lines 50
+/docker shell --container php-5  # terminal PowerShell no container
+/docker logs --container php-5 --lines 50
 ```
 
 Os nomes antigos `/environment`, `/docker-container-run` e `/container-terminal` foram
@@ -178,7 +178,7 @@ TUI). Sem argumentos, abre a TUI normalmente.
 | `preprocess` | `preprocess [--sync] [--full] [--no-codeknow] [--no-wiki]` | Copia o legado e roda o codeknow |
 | `config` | `config` | Mostra plugin, config, workspace, vendor, fixture e venv |
 | `exec` | `exec --clip \| --file F \| --stdin [--yes] [--dry-run]` | Executa blocos `crivonansky` |
-| `run` | `run <task> [--param k=v ...] [--yes] [--dry-run]` | Executa uma tarefa do catálogo |
+| `run` | `run <task> [--chave valor ...] [--yes] [--dry-run]` | Executa uma tarefa do catálogo |
 | `ask` | `ask "pergunta" [--context rag,code,db]` | Monta prompt com contexto e copia para o clipboard |
 | `prompt` | `prompt` | Copia o prompt de instrução do LLM |
 | `tasks` | `tasks` | Lista o catálogo de tarefas |
@@ -355,7 +355,7 @@ def dev():
 @task
 def up():
     """Sobe ambiente usando comando existente"""
-    cmd("/docker env start dev")
+    cmd("/docker env start --env dev")
 ```
 
 ### Comandos do task runner
@@ -363,12 +363,12 @@ def up():
 | Comando | Descrição |
 |---|---|
 | `/dev run init` | Cria um `runfile.py` de exemplo |
-| `/dev run --tasks` ou `list` | Lista todas as tasks registradas |
-| `/dev run <taskname>` | Executa uma task (`default` se omitido) |
-| `/dev run watch <taskname>` | Executa a task e monitora arquivos |
+| `/dev run list` | Lista todas as tasks registradas |
+| `/dev run --task <nome>` | Executa uma task (`default` se omitido) |
+| `/dev run --task <nome> --watch` | Executa a task e monitora arquivos |
 
-O antigo `/run` foi removido: use `/dev run` (a gramática `run <task>`/`watch <task>`/
-`list`/`init` continua igual).
+O antigo `/run` foi removido: use `/dev run` (ações `run`/`list`/`init`, com `--task`
+e `--watch`).
 
 ### API disponível no runfile.py
 
@@ -403,7 +403,7 @@ Sem clipboard disponível o bloco continua sendo impresso normalmente.
 
 ### Executando comandos
 
-`POST /execute` recebe `{"command": "/docker env start dev"}` e retorna `{success, output, data, error}`:
+`POST /execute` recebe `{"command": "/docker env start --env dev"}` e retorna `{success, output, data, error}`:
 
 ```bash
 curl -X POST http://127.0.0.1:8000/execute \
@@ -423,7 +423,7 @@ curl -X POST http://127.0.0.1:8000/execute \
 - **`success`** — indica sucesso/falha da execução (negócio).
 - **`output`** — texto capturado do `print()` do comando (com markup Rich).
 - **`data`** — dicionário opcional retornado pelo comando; **`error`** — mensagem de falha quando houver.
-- Para comandos bloqueantes (`/dev run watch`, `/web capture`), envie `timeout` em segundos: `{"command": "/dev run watch default", "timeout": 30}`.
+- Para comandos bloqueantes (`/dev run --task default --watch`, `/web capture`), envie `timeout` em segundos: `{"command": "/dev run --task default --watch", "timeout": 30}`.
 
 ### Códigos de status
 
@@ -446,7 +446,7 @@ dependências externas. Ele chama o CLI por subprocesso e oferece:
 | Ferramenta | Equivale a |
 |---|---|
 | `crivonansky_tasks` | `harness tasks` |
-| `crivonansky_run` | `harness run <task> --param k=v` |
+| `crivonansky_run` | `harness run <task> --chave valor` |
 | `crivonansky_exec` | `harness exec --stdin` |
 | `crivonansky_ask` | `harness ask "<pergunta>" --context ... --budget ...` |
 
@@ -496,23 +496,27 @@ novos):
 
 ```python
 # commands/packs/meu_pack/pack.py
+from core.packs.args import Option
 from core.packs.manifest import PackManifest, SubCommand
 
 PACK = PackManifest(
     COMMAND="meu-comando",
     DESCRIPTION="Descreva o que este pack faz",
     SUBS={
-        "run": SubCommand("<args>", "commands.packs.meu_pack.handlers.main:run"),
+        "run": SubCommand(
+            "",
+            "commands.packs.meu_pack.handlers.main:run",
+            options=(Option("exemplo", metavar="valor"),),
+        ),
     },
 )
 ```
 
 ```python
 # commands/packs/meu_pack/handlers/main.py
-def run(pack, args):
-    parsed = pack.parse_args(args)
+def run(pack, parsed):
     print("Executando meu-comando")
-    return True, {"args": parsed}
+    return True, {"args": dict(parsed)}
 ```
 
 ### Como funciona
@@ -521,7 +525,8 @@ def run(pack, args):
   comando por pack
 - Handlers só são importados quando o subcomando é executado
 - O handler recebe `(pack, args)` e devolve `(sucesso: bool, dados: dict | None)`
-- `pack.parse_args(args)` interpreta `--flag valor`; `pack.context.registry` dá acesso
+- `pack.parse_args` foi substituído pelo schema do `SubCommand` (`options`/`actions`);
+  o handler recebe um `Args` já validado e convertido. `pack.context.registry` dá acesso
   ao registro de comandos
 
 ---

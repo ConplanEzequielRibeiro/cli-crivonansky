@@ -34,9 +34,9 @@ class SubCommand:
         if not self.target:
             raise ValueError("subcomando sem target")
 
-        if not self.usage and not self.options and not self.actions:
+        if not self.options and not self.actions:
             raise ValueError(
-                "subcomando sem usage e sem schema (informe usage, options ou actions)"
+                "subcomando sem schema (informe options ou actions)"
             )
 
         names: list[str] = []

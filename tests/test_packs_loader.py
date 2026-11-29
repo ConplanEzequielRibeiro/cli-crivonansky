@@ -18,7 +18,7 @@ def make_package(tmp_path, monkeypatch, name, packs):
         pack_dir.mkdir(parents=True)
         (pack_dir / "__init__.py").write_text("", encoding="utf-8")
         (pack_dir / "handlers.py").write_text(
-            "def run(pack, args):\n    return True, {'args': list(args)}\n",
+            "def run(pack, parsed):\n    return True, {'args': dict(parsed)}\n",
             encoding="utf-8",
         )
         (pack_dir / "pack.py").write_text(textwrap.dedent(source), encoding="utf-8")
@@ -27,12 +27,13 @@ def make_package(tmp_path, monkeypatch, name, packs):
 
 
 PACK_OK = """
+from core.packs.args import Option
 from core.packs.manifest import PackManifest, SubCommand
 
 PACK = PackManifest(
     COMMAND="demo",
     DESCRIPTION="Pack de teste",
-    SUBS={"run": SubCommand("run [x]", "%s.demo.handlers:run")},
+    SUBS={"run": SubCommand("", "%s.demo.handlers:run", options=(Option("x"),))},
 )
 """
 
@@ -60,8 +61,8 @@ def test_load_packs_registers_the_command(tmp_path, monkeypatch):
     command = registry.get("/demo")
     assert command is not None
 
-    ok, data = command.execute(["run", "x"])
-    assert ok is True and data == {"args": ["x"]}
+    ok, data = command.execute(["run", "--x", "valor"])
+    assert ok is True and data == {"args": {"x": "valor"}}
 
 
 def test_folders_without_pack_py_are_ignored(tmp_path, monkeypatch):

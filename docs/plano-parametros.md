@@ -1,6 +1,6 @@
 # Plano — Uniformização do formato dos parâmetros
 
-**Status:** plano aprovado; nenhuma onda executada
+**Status:** concluído (29/11/2026); ondas P0–P5 aplicadas na branch `feat/harness-split`
 **Objetivo:** um único contrato de argumentos para todos os comandos do CLI —
 packs de domínio (`/docker`, `/db`, …), os 8 comandos do harness e o scaffold
 gerado por `/dev plugin` — com schema declarativo, validação central e help
@@ -128,8 +128,9 @@ convertido.
 ```
 
 `kind` ∈ `missing_required`, `missing_value`, `invalid_value`,
-`unknown_option`, `invalid_action`. Sempre imprime o usage do subcomando/ação
-em `[red]` e devolve o dict acima com `False`. Nenhum handler valida isso.
+`unknown_option`, `invalid_action`, `unexpected_argument`. Sempre imprime o usage
+do subcomando/ação em `[red]` e devolve o dict acima com `False`. Nenhum handler
+valida isso.
 
 ---
 
@@ -143,12 +144,11 @@ class Option:
     name: str                              # kebab na CLI -> snake no dict
     type: str = "str"                      # str|int|float|bool|path|url|list
     required: bool = False
-    default: Any = None
+    default: Any = _MISSING
     choices: tuple[str, ...] = ()
     repeatable: bool = False
     metavar: str = "valor"
     help: str = ""
-    applies_to: tuple[str, ...] = ()        # restringe a ações específicas
 
 @dataclass(frozen=True)
 class Action:
@@ -202,10 +202,9 @@ except ArgError as exc:
 return spec.load()(self, parsed)
 ```
 
-**Migração incremental:** se `spec.options` e `spec.actions` estiverem vazios
-*e* `spec.usage` for informado, o dispatcher continua entregando `list[str]`
-(comportamento atual). Assim cada pack migra em um PR sem quebrar os demais.
-Removido o fallback na última onda.
+**Migração incremental durante as ondas:** na P0 o dispatcher ainda aceitava
+subcomandos só com `usage` e entregava `list[str]`. Esse fallback foi removido na
+P5; hoje todo `SubCommand` exige `options` ou `actions`.
 
 ### 3.4 Contrato do handler
 
@@ -296,15 +295,17 @@ Regras específicas do harness:
 
 - Um único `harness_core/args.py` com `_parse_run_args`/`_extract_config`;
   apagar as cópias de `commands/harness.py:40,612`.
-- Normalizar `-`→`_` em todas as origens e aplicar `coerce` pelos tipos
-  declarados na `TaskSpec` (o `--param` deixa de existir).
+- Normalizar `-`→`_` em todas as origens (o `--param` deixa de existir).
+  `TaskSpec` não declara tipos: os valores chegam como texto (ou `True` quando a
+  flag vem sem valor) e a validação de obrigatórios/desconhecidos continua no
+  `engine.py:188-215`.
 - `required`/`optional` continuam validados no `engine.py:188-215`; as mensagens
   passam a usar o mesmo formato (`kind`, `usage`) do núcleo.
 - `mcp_server.py:272-279` e `_params_argv` (`:300-306`) geram
   `["--chave", valor]` em vez de `["--param", "chave=valor"]`.
 - `prompt`/catálogo (`catalog.py`) passa a expor `--flag` no lugar de `param`.
-- `commands/harness*.py` mantêm `help_text`, mas com teste de guarda garantindo
-  que cada opção citada existe na `TaskSpec` correspondente.
+- `commands/harness*.py` mantêm `help_text`, mas com um teste de guarda garantindo
+  que todo parâmetro do catálogo é aceito como `--kebab` na CLI.
 
 ---
 
@@ -312,48 +313,49 @@ Regras específicas do harness:
 
 ### P0 — Fundação · ~1 dia
 
-- [ ] `core/packs/args.py` (`Option`, `Action`, `Args`, `ArgError`, `parse`,
+- [x] `core/packs/args.py` (`Option`, `Action`, `Args`, `ArgError`, `parse`,
       `render_usage`, `coerce`).
-- [ ] `SubCommand` com `actions`/`options`, validação no `__post_init__`,
+- [x] `SubCommand` com `actions`/`options`, validação no `__post_init__`,
       `usage` gerado.
-- [ ] Dispatcher: parse + validação + `ArgError` → `(False, dict)`, com fallback
-      para subcomandos ainda não migrados.
-- [ ] `tests/test_packs_args.py` (formas `=`/separado, `--no-`, bool textual,
+- [x] Dispatcher: parse + validação + `ArgError` → `(False, dict)`.
+- [x] `tests/test_packs_args.py` (formas `=`/separado, `--no-`, bool textual,
       tipos, `choices`, repetição, valor com `--`, desconhecido, obrigatório,
       aspas e caminho Windows).
 
 ### P1 — `/docker` + `/web` · ~1 dia
 
-- [ ] Schemas, handlers, `usage`, testes (`test_packs_docker_db.py`,
+- [x] Schemas, handlers, `usage`, testes (`test_packs_docker_db.py`,
       `test_packs_commands.py`).
 
 ### P2 — `/dev` + `/db` + `/llm` · ~1 dia
 
-- [ ] `dev/run` com `--task/--watch`, `db/tools` com ações `optimize|install`,
+- [x] `dev/run` com `--task/--watch`, `db/tools` com ações `optimize|install`,
       `llm/send` bool tri-state.
 
 ### P3 — `/desktop` · ~0,5 dia
 
-- [ ] Apagar `_parse_args`, migrar `apps`/`task`, atualizar
+- [x] Apagar `_parse_args`, migrar `apps`/`task`, atualizar
       `test_packs_desktop.py`.
 
 ### P4 — Harness (D3) · ~1,5 dia
 
-- [ ] `harness_core/args.py` único; remover duplicatas.
-- [ ] Remover `--param`; `--chave valor`/`--chave=valor`.
-- [ ] `ask --question`.
-- [ ] `mcp_server.py` e testes do harness (`test_cli_run.py`,
+- [x] `harness_core/args.py` único; remover duplicatas.
+- [x] Remover `--param`; `--chave valor`/`--chave=valor`.
+- [x] `ask --question`.
+- [x] `mcp_server.py` e testes do harness (`test_cli_run.py`,
       `test_cli_contract.py`, `test_mcp_routing.py`, `test_prompt.py`).
 
 ### P5 — Documentação, scaffold e guardas · ~0,5 dia
 
-- [ ] `README.md`, `AGENTS.md`, `docs/plano-packs.md` (exemplos e convenção).
-- [ ] `/dev plugin` gera `options=` e handler com `parsed`.
-- [ ] Guardas: (a) toda `SubCommand` tem `usage` coerente com o schema;
-      (b) nenhum handler chama `parse_args`; (c) nenhum pack define parser
-      local; (d) opções citadas no `help_text` existem no catálogo.
-- [ ] Remover o fallback legado do dispatcher.
-- [ ] `.venv\Scripts\python.exe -m pytest tests -q`.
+- [x] `README.md`, `AGENTS.md`, `docs/plano-packs.md`, `spec.md` e os READMEs do
+      harness (exemplos e convenção).
+- [x] `/dev plugin` gera `options=` e handler com `parsed`.
+- [x] Guardas em `tests/test_packs_contract.py`: (a) toda opção aparece no usage
+      gerado; (b) nenhum handler chama `parse_args`; (c) nenhum pack define parser
+      local; (d) todo parâmetro de `TaskSpec` é aceito como `--kebab` e volta
+      snake, e `--param` não voltou ao código/documentação.
+- [x] Remover o fallback legado do dispatcher.
+- [x] `.venv\Scripts\python.exe -m pytest tests -q` (577 passed).
 
 **Total estimado:** ~5,5 dias.
 
@@ -381,7 +383,8 @@ Regras específicas do harness:
   todos os packs e no harness.
 - Nenhum handler converte tipo, valida obrigatório ou imprime usage.
 - Um único normalizador de nomes/booleanos para as duas famílias.
-- `--param` não aparece em código, docs, testes ou prompts.
+- `--param` não aparece em código (exceto a mensagem de migração em
+  `harness_core/args.py`), na documentação de uso, nos testes ou nos prompts.
 - `pytest tests -q` verde, incluindo as quatro guardas da P5.
 
 ---

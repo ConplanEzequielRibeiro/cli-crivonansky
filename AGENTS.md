@@ -92,9 +92,9 @@ Contract subcommands:
 
 ```text
 /harness exec --clip | --file F | --stdin [--yes] [--dry-run]
-/harness run <task> [--param k=v ...] [--key value] [--yes] [--dry-run]
-/harness ask "pergunta" [--context map,db,code,docs,rag,skeleton] [--budget TOKENS]
-/harness state save --clip | list | load [--last | NOME]
+/harness run <task> [--chave valor ...] [--yes] [--dry-run]
+/harness ask --question "pergunta" [--context map,db,code,docs,rag,skeleton] [--budget TOKENS]
+/harness state save --clip | list | load [--last | --name NOME]
 /harness watch clip [--stop] | watch downloads [--path P] [--stop]
 /harness clean artifacts [--scope ...] | clean runs [--days N] [--keep N]
 /harness prompt | tasks | runs [--last N] | env:check
@@ -140,7 +140,7 @@ Notes:
 - `policy.llm_denied_tasks`, when present in `harness.yaml` (even empty), replaces each
   pack's `DEFAULT_LLM_DENIED`; `llm_allowed_tasks` still wins over both.
 - `clean:artifacts`/`clean:runs` remove regenerable artifacts and old runs; they never
-  touch `knowledge/notes` legado, `state/` or `harness.yaml`, and honor `--param dry_run=true`.
+  touch `knowledge/notes` legado, `state/` or `harness.yaml`, and honor `--dry-run`.
 - `commands/harness.py` must remain importable **without** PyYAML/sqlglot so that
   `/harness install` works on a bare host venv. Keep heavy imports inside methods.
 - Do not add harness runtime deps (PyYAML, pyperclip, sqlglot) to the root
@@ -166,9 +166,9 @@ FastAPI server that executes CLI commands over HTTP.
 | `GET /health` | Health check — `{"status":"ok"}` |
 | `GET /commands` | Lists all registered commands (`name`, `description`) |
 | `GET /commands/{name}` | Command detail + usage/help (accepts with or without leading `/`) |
-| `POST /execute` | Executes a command line. Body: `{"command": "/docker env start dev", "timeout": 5}` |
+| `POST /execute` | Executes a command line. Body: `{"command": "/docker env start --env dev", "timeout": 5}` |
 
-`POST /execute` response: `{success, output, data, error}`. Uses `shlex` via `CommandExecutor`, identical to the TUI. Status codes: **400** empty command, **404** unknown command, **408** timeout, **200** otherwise (with `success` flag). `timeout` (seconds) is optional for blocking commands (`/dev run watch`, `/web capture`).
+`POST /execute` response: `{success, output, data, error}`. Uses `shlex` via `CommandExecutor`, identical to the TUI. Status codes: **400** empty command, **404** unknown command, **408** timeout, **200** otherwise (with `success` flag). `timeout` (seconds) is optional for blocking commands (`/dev run --task default --watch`, `/web capture`).
 
 Each request builds a **fresh** executor via `core/bootstrap.py:build_executor()` — state isolation between requests (avoids races in `executor.last_result` and per-command instance state). `importlib` caches modules, so reload cost is low.
 
@@ -202,7 +202,7 @@ def rebuild():
 | `series(...tasks)` | Composite — runs tasks sequentially |
 | `parallel(...tasks)` | Composite — runs tasks concurrently |
 | `watch(patterns, ...tasks, debounce=200)` | Watches files, runs tasks on change |
-| `cmd(command_line)` | Runs a registered CLI command (e.g., `cmd("/docker env start dev")`) and returns its data dict `{"success": bool, **data}` (includes `output`); also prints the output |
+| `cmd(command_line)` | Runs a registered CLI command (e.g., `cmd("/docker env start --env dev")`) and returns its data dict `{"success": bool, **data}` (includes `output`); also prints the output |
 
 ### Modules in `core/run/`
 
@@ -246,7 +246,9 @@ def rebuild():
 - **Config files**: packs read the single `crivonansky.json` via `core/packs/config.py` (env `CRIVONANSKY_CONFIG`, overlay `crivonansky.local.json`, gitignored). There is no legacy fallback: `docker.environments`, `desktop.workspaces`, `desktop.metrics_file` and `desktop.apps` live only there.
 - **`--help` / `-h`**: intercepted by `CommandExecutor` before `execute()` unless `command.owns_help` is true (packs handle it themselves). Plugins override `help_text` class attribute to customize.
 - **`execute` return contract**: every `execute(args)` must `return (sucesso: bool, dados: dict | None)`. `True` = success, `False` = failure; `dados` is an optional dict with developer-defined info. No code path may return `None` (the executor defensively treats `None` as `(True, None)`). The executor stores the tuple in `executor.last_result` for programmatic use.
-- **`parse_args`**: built into `Command` base class. Handles `--flag value` and `--bool-flag`. Does NOT use `shlex` (the parser in `core/parser.py` uses `shlex` for the command line, but `Command.parse_args` does not).
+- **Parameters**: every parameter is named (`--option value` or `--option=value`); the only positional token is the action/verb (`env start`, `task report`) or the harness task. Kebab-case on the command line, snake_case in the dict. Booleans accept `--flag`, `--no-flag` and `--flag=false`. `--option=value` is required when the value starts with `--`. Schema in `SubCommand.options`/`actions`; validation and typed coercion in `core/packs/args.py`. Harness task parameters are declared in `TaskSpec.required`/`optional` and parsed by `commands/complements/harness_core/args.py`.
+- **`parse_args` (legacy)**: `Command.parse_args` still exists but pack handlers must not use it — the dispatcher validates and hands an `Args` object to `run(pack, parsed)`. `tests/test_packs_contract.py` guards this.
+- **Errors**: validation failures return `(False, {"error", "kind", "usage", ...})` (`kind` = `missing_required`, `missing_value`, `invalid_value`, `unknown_option`, `invalid_action`, `unexpected_argument`).
 - **Output**: commands use `print()` — stdout is captured by `CommandExecutor` via `io.StringIO` and displayed in the TUI's `WrappingRichLog` (automatic line wrapping; no horizontal scroll).
 - **Error display**: use `print("[red]...[/red]")` — Rich markup is rendered by the TUI.
 - **Progress lines**: the harness progress sink writes through `tui_app._write_progress`, which escapes Rich markup so literal prefixes like `[db:links]` survive. Do not interpolate raw bracket text into Rich markup elsewhere in the TUI.

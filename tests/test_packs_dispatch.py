@@ -5,6 +5,7 @@ import types
 
 import pytest
 
+from core.packs.args import Action, Option
 from core.packs.dispatch import PackCommand
 from core.packs.manifest import PackManifest, SubCommand
 
@@ -15,16 +16,16 @@ def calls(monkeypatch):
     recorded: list[tuple[str, list[str]]] = []
     module = types.ModuleType("fake_pack_handlers")
 
-    def run(pack, args):
-        recorded.append((pack.name, list(args)))
-        return True, {"args": list(args)}
+    def run(pack, parsed):
+        recorded.append((pack.name, list(parsed.raw)))
+        return True, {"action": parsed.action, "values": dict(parsed)}
 
-    def fail(pack, args):
-        recorded.append((pack.name, list(args)))
+    def fail(pack, parsed):
+        recorded.append((pack.name, list(parsed.raw)))
         return False, {"error": "falhou"}
 
-    def silent(pack, args):
-        recorded.append((pack.name, list(args)))
+    def silent(pack, parsed):
+        recorded.append((pack.name, list(parsed.raw)))
         return None
 
     module.run = run
@@ -39,10 +40,28 @@ def _manifest(**overrides):
         COMMAND="docker",
         DESCRIPTION="Ambientes e containers",
         SUBS={
-            "env": SubCommand("start <env>", "fake_pack_handlers:run"),
-            "exec": SubCommand('--command "<cmd>"', "fake_pack_handlers:run"),
-            "fail": SubCommand("fail", "fake_pack_handlers:fail"),
-            "silent": SubCommand("silent", "fake_pack_handlers:silent"),
+            "env": SubCommand(
+                "",
+                "fake_pack_handlers:run",
+                actions=(Action("start", options=(Option("env", required=True),)),),
+            ),
+            "exec": SubCommand(
+                "",
+                "fake_pack_handlers:run",
+                options=(Option("command"),),
+            ),
+            "fail": SubCommand(
+                "",
+                "fake_pack_handlers:fail",
+                actions=(Action("go"),),
+                default_action="go",
+            ),
+            "silent": SubCommand(
+                "",
+                "fake_pack_handlers:silent",
+                actions=(Action("go"),),
+                default_action="go",
+            ),
         },
     )
     data.update(overrides)
@@ -52,18 +71,24 @@ def _manifest(**overrides):
 def test_dispatches_subcommand_to_the_lazy_handler(calls):
     command = PackCommand(_manifest())
 
-    ok, data = command.execute(["env", "start", "php5"])
+    ok, data = command.execute(["env", "start", "--env", "php5"])
 
     assert ok is True
-    assert data == {"args": ["start", "php5"]}
-    assert calls == [("docker", ["start", "php5"])]
+    assert data == {"action": "start", "values": {"env": "php5"}}
+    assert calls == [("docker", ["start", "--env", "php5"])]
 
 
 def test_handler_is_not_imported_at_registration(capsys):
     manifest = PackManifest(
         COMMAND="docker",
         DESCRIPTION="x",
-        SUBS={"env": SubCommand("start", "modulo_que_nao_existe_xyz:run")},
+        SUBS={
+            "env": SubCommand(
+                "",
+                "modulo_que_nao_existe_xyz:run",
+                actions=(Action("start"),),
+            )
+        },
     )
     # Construir o comando (e pedir help) não pode importar o handler.
     command = PackCommand(manifest)
@@ -101,8 +126,8 @@ def test_top_level_help_lists_subs(capsys):
 
     out = capsys.readouterr().out
     assert ok is True and data == {"help": True}
-    assert "/docker env start <env>" in out
-    assert "/docker exec --command" in out
+    assert "/docker env start --env <valor>" in out
+    assert "/docker exec [--command <valor>]" in out
 
 
 def test_subcommand_help_does_not_run_the_handler(calls, capsys):
@@ -112,7 +137,7 @@ def test_subcommand_help_does_not_run_the_handler(calls, capsys):
 
     out = capsys.readouterr().out
     assert ok is True and data == {"help": True}
-    assert "/docker env start <env>" in out
+    assert "/docker env start --env <valor>" in out
     assert calls == []
 
 
@@ -149,6 +174,11 @@ def test_manifest_rejects_pack_without_subcommands():
         _manifest(SUBS={})
 
 
+def test_manifest_rejects_subcommand_without_schema():
+    with pytest.raises(ValueError, match="sem schema"):
+        SubCommand("<antigo>", "fake_pack_handlers:run")
+
+
 def test_subcommand_load_rejects_malformed_target():
     with pytest.raises(ValueError, match="target inválido"):
-        SubCommand("x", "sem_ponto_e_sem_attr").load()
+        SubCommand("", "sem_ponto_e_sem_attr", options=(Option("x"),)).load()

@@ -4,6 +4,7 @@ import os
 
 PACK_TEMPLATE = '''"""Pack ``/__NAME__``."""
 
+from core.packs.args import Option
 from core.packs.manifest import PackManifest, SubCommand
 
 PACK = PackManifest(
@@ -11,9 +12,10 @@ PACK = PackManifest(
     DESCRIPTION="Descreva o que este pack faz",
     SUBS={
         "run": SubCommand(
-            "<args>",
+            "",
             "commands.packs.__FOLDER__.handlers.main:run",
             "Descreva este subcomando",
+            options=(Option("exemplo", metavar="valor"),),
         ),
     },
 )
@@ -22,15 +24,14 @@ PACK = PackManifest(
 HANDLER_TEMPLATE = '''"""Handler de ``/__NAME__ run``."""
 
 
-def run(pack, args):
-    parsed = pack.parse_args(args)
+def run(pack, parsed):
     print("Executando __NAME__")
 
     # Exemplo de args:
-    print("Args:", parsed)
+    print("Args:", dict(parsed))
 
     # Retorno padrão: (sucesso: bool, dados: dict | None)
-    return True, {"args": parsed}
+    return True, {"args": dict(parsed)}
 '''
 
 

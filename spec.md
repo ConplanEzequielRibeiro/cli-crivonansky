@@ -186,11 +186,11 @@ A API REST expõe a execução de comandos da CLI via HTTP, usando o mesmo parse
 Requisição:
 
 ```json
-{"command": "/docker env start dev", "timeout": 30}
+{"command": "/docker env start --env dev", "timeout": 30}
 ```
 
 - `command` (obrigatório) — linha de comando como digitada na TUI.
-- `timeout` (opcional) — segundos; para comandos bloqueantes (`/dev run watch`, `/web capture`).
+- `timeout` (opcional) — segundos; para comandos bloqueantes (`/dev run --task default --watch`, `/web capture`).
 
 Resposta: `{success, output, data, error}`.
 

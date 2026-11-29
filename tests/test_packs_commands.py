@@ -194,7 +194,7 @@ def test_web_capture_help_shows_the_subcommands(executor):
 
     assert ok is True and data == {"help": True}
     assert "/web capture start" in output
-    assert "/web capture capture [--format <valor>]" in output
+    assert "/web capture [--format <valor>]" in output
     assert "/web capture stop" in output
 
 
@@ -211,6 +211,10 @@ def test_dev_plugin_generates_a_pack_scaffold(executor, tmp_path, monkeypatch):
     pack_source = (base / "pack.py").read_text(encoding="utf-8")
     assert 'COMMAND="demo-pack"' in pack_source
     assert "commands.packs.demo_pack.handlers.main:run" in pack_source
+    assert 'Option("exemplo"' in pack_source
+    handler_source = (base / "handlers" / "main.py").read_text(encoding="utf-8")
+    assert "def run(pack, parsed):" in handler_source
+    assert "parse_args" not in handler_source
 
     ok, data, _ = _run(executor, "/dev plugin --name demo-pack")
     assert ok is False

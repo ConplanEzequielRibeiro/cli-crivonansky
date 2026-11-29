@@ -158,8 +158,8 @@ só sobe com `--rag`; sem Docker, use `--no-docker` (no-op sem `--rag`).
 
 ```text
 /harness exec --clip | --file F | --stdin [--yes] [--dry-run]
-/harness run <task> [--param k=v ...] [--k v] [--yes] [--dry-run]
-/harness ask "<pergunta>" [--context skeleton,code,db,docs,rag]
+/harness run <task> [--chave valor ...] [--yes] [--dry-run]
+/harness ask --question "<pergunta>" [--context skeleton,code,db,docs,rag]
 /harness prompt
 /harness tasks
 /harness runs [--last N]
@@ -179,7 +179,8 @@ vindos do LLM; `--dry-run` valida bloco e política, mas não executa.
 
 ### `run`
 
-Executa uma tarefa do catálogo diretamente. Parâmetros aceitam `--param k=v` ou `--k v`:
+Executa uma tarefa do catálogo diretamente. Parâmetros usam `--chave valor` ou
+`--chave=valor` (kebab-case na CLI, snake_case no bloco):
 
 ```text
 /harness run code:search --pattern "UPDATE.*tb_veiculos" --path cadastro
@@ -223,7 +224,7 @@ no prompt automaticamente. A saída segue o mesmo pipeline das demais tarefas (b
 | `--config CAMINHO` | qualquer subcomando | Usa outro `harness.yaml` |
 | `--yes` | `run`, `exec` | Pula confirmação de escrita (não vale para blocos do LLM) |
 | `--dry-run` | `run`, `exec` | Valida tarefa/bloco e política, sem executar |
-| `--param k=v` | `run` | Parâmetro da tarefa |
+| `--chave valor` | `run` | Parâmetro da tarefa (`--split-map=true` etc.) |
 | `--clip` / `--file F` / `--stdin` | `exec` | Fonte dos blocos |
 | `--last N` | `runs` | Quantidade listada (padrão 10) |
 | `--context ...` | `ask` | Contextos do prompt |
@@ -354,7 +355,7 @@ confirmação abre um modal (`y`/`n`) com a prévia da tarefa; no terminal conti
 code:skeleton                              # gera tudo (incremental)
 code:skeleton --level map                  # devolve o MAP.md (ou o índice das partes)
 code:skeleton --level dir --path cadastro  # símbolos de cadastro/ (e subpastas)
-code:skeleton --param split_map=true --param map_part_chars=24000  # mapa completo em partes
+code:skeleton --split-map=true --map-part-chars=24000  # mapa completo em partes
 code:skeleton --level part --part 2        # uma parte do mapa (ou --path=<diretório>)
 code:skeleton --exclude "relatorios,*_old.php"
 ```
@@ -530,9 +531,9 @@ subprocesso. As ferramentas são:
 | Ferramenta | Equivale a |
 |---|---|
 | `crivonansky_tasks` | `harness tasks` (nome, intent e parâmetros) |
-| `crivonansky_run` | `harness run <task> --param k=v` (roteia pelo dono) |
+| `crivonansky_run` | `harness run <task> --chave valor` (roteia pelo dono) |
 | `crivonansky_exec` | `harness exec --stdin` (política do harness) |
-| `crivonansky_ask` | `harness ask "<pergunta>" --context ... --budget ...` |
+| `crivonansky_ask` | `harness ask --question "<pergunta>" --context ... --budget ...` |
 | `crivonansky_plugins` | `harness config` (packs e enabled) |
 | `crivonansky_brief` | `harness run code:brief --json` |
 | `crivonansky_verify` | `harness run knowledge:verify --json` |
@@ -704,8 +705,8 @@ O `db:links` parseia cada SQL uma única vez (memoizado) e ignora bundles
 Duas tarefas de escrita (pedem confirmação e mostram o que será removido):
 
 ```text
-run clean:artifacts [--scope skeleton,db,links,docs,legacy-code] [--param dry_run=true]
-run clean:runs      [--days 30] [--keep 100] [--param dry_run=true]
+run clean:artifacts [--scope skeleton,db,links,docs,legacy-code] [--dry-run]
+run clean:runs      [--days 30] [--keep 100] [--dry-run]
 ```
 
 - **`clean:artifacts`** remove `knowledge/{skeleton,db,links,docs}` e, com
@@ -714,7 +715,7 @@ run clean:runs      [--days 30] [--keep 100] [--param dry_run=true]
 - **`clean:runs`** apaga execuções mais antigas que `days` **e** fora das `keep` mais
   recentes (proteção dupla) e reescreve o `runs.jsonl` só com execuções existentes.
   Diretórios fora do padrão `c-<8 hex>` (ex.: `rag-api.*`) são ignorados.
-- `--param dry_run=true` lista caminhos e tamanho sem apagar (roda como leitura, sem
+- `--dry-run` lista caminhos e tamanho sem apagar (roda como leitura, sem
   confirmação). O `env:check` mostra o tamanho de `knowledge/` e `runs/`.
 
 `vendor/` e `.venv/` ficam de fora: são reinstaláveis, mas caros; remova manualmente

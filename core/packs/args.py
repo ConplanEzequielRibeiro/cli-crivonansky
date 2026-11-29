@@ -270,6 +270,7 @@ def _coerce(option: Option, raw: Any) -> Any:
 
 def parse(spec, argv: list[str]) -> Args:
     """Interpreta ``argv`` segundo ``spec`` (SubCommand ou equivalente)."""
+    original = list(argv)
     raw = list(argv)
     action = _take_action(spec, raw)
     options = _effective_options(spec, action)
@@ -364,13 +365,18 @@ def parse(spec, argv: list[str]) -> Args:
         else:
             values[option.key] = None
 
-    return Args(action, values, raw)
+    return Args(action, values, original)
 
 
 def usage_line(pack: str, sub: str, spec, action: str | None = None) -> str:
-    """Linha de uso de uma ação (ou do subcomando sem ações)."""
+    """Linha de uso de uma ação (ou do subcomando sem ações).
+
+    A ação padrão é omitida do texto: ``/dev run --task x`` em vez de
+    ``/dev run run --task x``.
+    """
     parts = [f"/{pack}", sub]
-    if action:
+    default = getattr(spec, "default_action", None)
+    if action and action != default:
         parts.append(action)
     for option in _effective_options(spec, action):
         parts.append(option.render())

@@ -11,7 +11,7 @@ Patch: aplicação de diff preservando encoding/CRLF/BOM
 /harness-patch runs [--last N]
 /harness-patch prompt
 /harness-patch env:check
-/harness-patch run <tarefa> [--param k=v ...] [--yes] [--dry-run]
+/harness-patch run <tarefa> [--chave valor ...] [--yes] [--dry-run]
 /harness-patch exec --clip | --file F | --stdin [--yes] [--dry-run]
 ```
 

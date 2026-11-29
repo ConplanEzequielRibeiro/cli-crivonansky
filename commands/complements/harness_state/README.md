@@ -11,7 +11,7 @@ Estado: continuidade de tarefa entre conversas
 /harness-state runs [--last N]
 /harness-state prompt
 /harness-state env:check
-/harness-state run <tarefa> [--param k=v ...] [--yes] [--dry-run]
+/harness-state run <tarefa> [--chave valor ...] [--yes] [--dry-run]
 /harness-state exec --clip | --file F | --stdin [--yes] [--dry-run]
 ```
 

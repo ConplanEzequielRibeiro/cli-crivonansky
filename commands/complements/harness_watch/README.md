@@ -11,7 +11,7 @@ Monitores: clipboard e pasta de downloads
 /harness-watch runs [--last N]
 /harness-watch prompt
 /harness-watch env:check
-/harness-watch run <tarefa> [--param k=v ...] [--yes] [--dry-run]
+/harness-watch run <tarefa> [--chave valor ...] [--yes] [--dry-run]
 /harness-watch exec --clip | --file F | --stdin [--yes] [--dry-run]
 ```
 

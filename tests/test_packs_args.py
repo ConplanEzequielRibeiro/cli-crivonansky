@@ -228,6 +228,18 @@ def test_usage_lines_one_per_action():
     ]
 
 
+def test_usage_lines_hide_the_default_action():
+    spec = _spec(
+        actions=(Action("run", options=(Option("task"),)), Action("list")),
+        default_action="run",
+    )
+
+    assert usage_lines("dev", "run", spec) == [
+        "/dev run [--task <valor>]",
+        "/dev run list",
+    ]
+
+
 def test_usage_override_wins():
     spec = _spec(usage="<legado>", options=(Option("x"),))
 
@@ -326,15 +338,6 @@ def test_dispatcher_returns_validation_payload(handlers, capsys):
     assert data["missing"] == ["container"]
     assert data["usage"] == "/docker exec --container <valor>"
     assert "obrigatórios ausentes" in capsys.readouterr().out
-
-
-def test_dispatcher_keeps_legacy_subcommand_without_schema(handlers):
-    command = _command(usage="<antigo>")
-
-    ok, data = command.execute(["exec", "a", "--b", "c"])
-
-    assert ok is True
-    assert data == {"raw": ["a", "--b", "c"]}
 
 
 def test_dispatcher_generates_help_from_the_schema(handlers, capsys):
