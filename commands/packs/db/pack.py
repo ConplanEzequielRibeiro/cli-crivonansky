@@ -1,5 +1,6 @@
 """Pack ``/db``: utilitários de banco (dumps MySQL)."""
 
+from core.packs.args import Action, Option
 from core.packs.manifest import PackManifest, SubCommand
 
 PACK = PackManifest(
@@ -7,10 +8,40 @@ PACK = PackManifest(
     DESCRIPTION="Utilitários de banco de dados (dumps MySQL)",
     SUBS={
         "tools": SubCommand(
-            "--optimize <dump.sql> | --install <dump.sql> [--host] [--user] "
-            "[--password] [--database] [--port]",
+            "",
             "commands.packs.db.handlers.tools:run",
             "Otimiza ou instala um dump MySQL em uma nova janela",
+            actions=(
+                Action(
+                    "optimize",
+                    "Otimiza os INSERTs de um dump",
+                    options=(
+                        Option(
+                            "file",
+                            type="path",
+                            required=True,
+                            metavar="dump.sql",
+                        ),
+                    ),
+                ),
+                Action(
+                    "install",
+                    "Instala um dump em uma nova janela",
+                    options=(
+                        Option(
+                            "file",
+                            type="path",
+                            required=True,
+                            metavar="dump.sql",
+                        ),
+                        Option("database", required=True, metavar="db"),
+                        Option("host", default="localhost", metavar="host"),
+                        Option("user", default="root", metavar="usuario"),
+                        Option("password", default="", metavar="senha"),
+                        Option("port", type="int", metavar="porta"),
+                    ),
+                ),
+            ),
         ),
     },
 )

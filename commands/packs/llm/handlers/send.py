@@ -2,27 +2,15 @@
 
 from rich.markup import escape
 
-DEFAULT_HOST = "127.0.0.1"
-DEFAULT_PORT = "8765"
-DEFAULT_MODEL = "gemini-pro"
-DEFAULT_TIMEOUT = 180
+def run(pack, parsed):
+    prompt = parsed["prompt"]
 
-
-def run(pack, args):
-    parsed = pack.parse_args(args)
-
-    prompt = parsed.get("prompt")
-
-    if not prompt:
-        print("[erro] Informe o prompt (--prompt \"<texto>\")")
-        return False, {"error": "informe o prompt"}
-
-    host = parsed.get("host", DEFAULT_HOST)
-    port = str(parsed.get("port", DEFAULT_PORT))
-    model = parsed.get("model", DEFAULT_MODEL)
-    system = parsed.get("system")
-    new_chat = parsed.get("new-chat")
-    timeout = _parse_timeout(parsed.get("timeout"))
+    host = parsed["host"]
+    port = str(parsed["port"])
+    model = parsed["model"]
+    system = parsed["system"]
+    new_chat = parsed["new_chat"]
+    timeout = parsed["timeout"]
 
     url = f"http://{host}:{port}/api/generate"
 
@@ -30,9 +18,7 @@ def run(pack, args):
     if system:
         data["system"] = system
     if new_chat is not None:
-        data["new_chat"] = (
-            "false" if str(new_chat).lower() in ("false", "0", "no") else "true"
-        )
+        data["new_chat"] = "true" if new_chat else "false"
 
     print(f"[cyan]Enviando prompt para {url}[/cyan]")
 
@@ -89,10 +75,3 @@ def run(pack, args):
         return False, result
 
     return True, result
-
-
-def _parse_timeout(value) -> int:
-    try:
-        return int(value)
-    except (TypeError, ValueError):
-        return DEFAULT_TIMEOUT

@@ -105,17 +105,37 @@ def test_dev_run_executes_a_task(executor, tmp_path, monkeypatch):
     )
     monkeypatch.chdir(tmp_path)
 
-    ok, data, _ = _run(executor, "/dev run harmless")
+    ok, data, _ = _run(executor, "/dev run --task harmless")
 
     assert ok is True
     assert data == {"task": "harmless"}
+
+
+def test_dev_run_watch_flag(executor, tmp_path, monkeypatch):
+    (tmp_path / "runfile.py").write_text(
+        "from core.run import task\n\n\n@task\ndef harmless():\n    return 'ok'\n",
+        encoding="utf-8",
+    )
+    monkeypatch.chdir(tmp_path)
+
+    ok, data, _ = _run(executor, "/dev run --task harmless --watch")
+
+    assert ok is True
+    assert data == {"task": "harmless", "watch": True}
+
+
+def test_dev_run_rejects_positional_task(executor):
+    ok, data, _ = _run(executor, "/dev run harmless")
+
+    assert ok is False
+    assert data["kind"] == "invalid_action"
 
 
 def test_dev_run_unknown_task_fails(executor, tmp_path, monkeypatch):
     (tmp_path / "runfile.py").write_text("from core.run import task\n", encoding="utf-8")
     monkeypatch.chdir(tmp_path)
 
-    ok, data, _ = _run(executor, "/dev run nao-existe")
+    ok, data, _ = _run(executor, "/dev run --task nao-existe")
 
     assert ok is False
     assert "não encontrada" in data["error"]
@@ -157,7 +177,16 @@ def test_llm_send_requires_a_prompt(executor):
     ok, data, _ = _run(executor, "/llm send")
 
     assert ok is False
-    assert data["error"] == "informe o prompt"
+    assert data["kind"] == "missing_required"
+    assert data["missing"] == ["prompt"]
+
+
+def test_llm_send_rejects_invalid_port(executor):
+    ok, data, _ = _run(executor, "/llm send --prompt x --port abc")
+
+    assert ok is False
+    assert data["kind"] == "invalid_value"
+    assert data["option"] == "--port"
 
 
 def test_web_capture_help_shows_the_subcommands(executor):

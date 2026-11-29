@@ -8,19 +8,9 @@ from rich.markup import escape
 from core.packs.helpers.proc import combine_output, run_capture
 
 
-def run(pack, args):
-    parsed = pack.parse_args(args)
-
-    root_dir = parsed.get("root-dir")
-    command = parsed.get("command")
-
-    if not root_dir:
-        print("[erro] Informe o diretorio raiz (--root-dir \"<root-dir>\")")
-        return False, {"error": "informe o diretorio raiz"}
-
-    if not command:
-        print("[erro] Informe o comando git (--command \"<git-command>\")")
-        return False, {"error": "informe o comando git"}
+def run(pack, parsed):
+    root_dir = parsed["root_dir"]
+    command = parsed["command"]
 
     if not os.path.isdir(root_dir):
         print(f"[erro] Diretorio nao encontrado: {root_dir}")

@@ -37,40 +37,32 @@ def dev():
 @task
 def up():
     """Sobe ambiente via CLI"""
-    cmd("/docker env start dev")
+    cmd("/docker env start --env dev")
 
 
 @task
 def down():
     """Desce ambiente via CLI"""
-    cmd("/docker env stop dev")
+    cmd("/docker env stop --env dev")
 
 
 @task
 def default():
-    """Task padrao (executada com /dev run run)"""
+    """Task padrao (executada com /dev run)"""
     build()
 '''
 
 
-def run(pack, args):
+def run(pack, parsed):
     executor = getattr(pack.context, "executor", None)
+    action = parsed.action
 
-    if not args:
+    if action == "list":
         return _list_tasks(executor)
-
-    first = args[0].lower()
-
-    if first in ("--tasks", "list"):
-        return _list_tasks(executor)
-    if first == "run":  # gramática antiga: /run run <task>
-        return _run_task(executor, args[1] if len(args) > 1 else "default")
-    if first == "watch":
-        return _run_watch(executor, args[1] if len(args) > 1 else "default")
-    if first == "init":
+    if action == "init":
         return _init_runfile()
 
-    return _run_task(executor, args[0])
+    return _run_task(executor, parsed["task"], watch=parsed["watch"])
 
 
 def _list_tasks(executor):
@@ -96,7 +88,7 @@ def _list_tasks(executor):
     return True, {"tasks": sorted(tasks.keys())}
 
 
-def _run_task(executor, task_name):
+def _run_task(executor, task_name, watch=False):
     loaded = load_runfile(executor)
     if not loaded:
         print("[red]Arquivo runfile.py nao encontrado[/red]")
@@ -112,33 +104,14 @@ def _run_task(executor, task_name):
         _list_tasks(executor)
         return False, {"error": f"task '{task_name}' não encontrada"}
 
-    print(f"[cyan]Executando task:[/cyan] {task_name}")
+    label = "Executando task com watch:" if watch else "Executando task:"
+    print(f"[cyan]{label}[/cyan] {task_name}")
     try:
         task_def.run(registry)
-        return True, {"task": task_name}
-    except Exception as exc:  # noqa: BLE001 - reportar e devolver falha
-        print(f"[red]Erro na task '{task_name}': {exc}[/red]")
-        return False, {"task": task_name, "error": str(exc)}
-
-
-def _run_watch(executor, task_name):
-    loaded = load_runfile(executor)
-    if not loaded:
-        print("[red]Arquivo runfile.py nao encontrado[/red]")
-        print("Crie um com: /dev run init")
-        return False, {"error": "runfile não encontrado"}
-
-    registry = get_registry()
-    task_def = registry.get(task_name)
-
-    if task_def is None:
-        print(f"[red]Task '{task_name}' nao encontrada[/red]")
-        return False, {"error": f"task '{task_name}' não encontrada"}
-
-    print(f"[cyan]Executando task com watch:[/cyan] {task_name}")
-    try:
-        task_def.run(registry)
-        return True, {"task": task_name, "watch": True}
+        result = {"task": task_name}
+        if watch:
+            result["watch"] = True
+        return True, result
     except Exception as exc:  # noqa: BLE001 - reportar e devolver falha
         print(f"[red]Erro na task '{task_name}': {exc}[/red]")
         return False, {"task": task_name, "error": str(exc)}

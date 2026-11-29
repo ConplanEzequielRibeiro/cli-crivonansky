@@ -9,23 +9,11 @@ from core.packs.helpers.proc import ps_launch
 PROJECT_ROOT = Path(__file__).resolve().parents[3]  # commands/
 
 
-def run(pack, args):
-    print("Executando db tools")
+def run(pack, parsed):
+    if parsed.action == "optimize":
+        return _handle_optimize(parsed["file"])
 
-    parsed_args = pack.parse_args(args)
-
-    if not parsed_args:
-        print("[INFO] Nenhuma ação especificada.")
-        return False, {"error": "nenhuma ação especificada"}
-
-    if "optimize" in parsed_args:
-        return _handle_optimize(parsed_args["optimize"])
-
-    if "install" in parsed_args:
-        return _handle_install(parsed_args)
-
-    print("[ERRO] Ação inválida.")
-    return False, {"error": "ação inválida"}
+    return _handle_install(parsed)
 
 
 def _handle_optimize(dump_path: str):
@@ -44,10 +32,10 @@ def _handle_optimize(dump_path: str):
     return True, {"action": "optimize", "dump": dump_path, "command": command}
 
 
-def _handle_install(args: dict):
-    dump_path = args.get("install")
+def _handle_install(parsed):
+    dump_path = parsed["file"]
 
-    if not dump_path or not os.path.exists(dump_path):
+    if not os.path.exists(dump_path):
         print(f"[ERRO] Arquivo não encontrado: {dump_path}")
         return False, {"error": f"arquivo não encontrado: {dump_path}"}
 
@@ -56,15 +44,11 @@ def _handle_install(args: dict):
         print("[ERRO] mysql não encontrado.")
         return False, {"error": "mysql não encontrado"}
 
-    host = args.get("host", "localhost")
-    user = args.get("user", "root")
-    password = args.get("password", "")
-    database = args.get("database")
-    port = args.get("port")
-
-    if not database:
-        print("[ERRO] --database é obrigatório")
-        return False, {"error": "--database é obrigatório"}
+    host = parsed["host"]
+    user = parsed["user"]
+    password = parsed["password"]
+    database = parsed["database"]
+    port = parsed["port"]
 
     port_part = f"-P {port}" if port else ""
     password_part = f"-p{password}" if password else "-p"

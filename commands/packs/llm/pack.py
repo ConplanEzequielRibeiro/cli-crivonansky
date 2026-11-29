@@ -1,5 +1,6 @@
 """Pack ``/llm``: envio de prompts para o CapoeiraHost."""
 
+from core.packs.args import Option
 from core.packs.manifest import PackManifest, SubCommand
 
 PACK = PackManifest(
@@ -9,10 +10,23 @@ PACK = PackManifest(
     EXTRAS=("requests",),
     SUBS={
         "send": SubCommand(
-            '--prompt "<texto>" [--host] [--port] [--model] [--system] '
-            "[--new-chat] [--timeout]",
+            "",
             "commands.packs.llm.handlers.send:run",
             "Envia um prompt em texto plano e imprime a resposta",
+            options=(
+                Option("prompt", required=True, metavar="texto"),
+                Option("host", default="127.0.0.1", metavar="host"),
+                Option("port", type="int", default=8765, metavar="porta"),
+                Option("model", default="gemini-pro", metavar="modelo"),
+                Option("system", metavar="texto"),
+                Option(
+                    "new-chat",
+                    type="bool",
+                    default=None,
+                    help="Omisso não envia o campo; use --no-new-chat para false",
+                ),
+                Option("timeout", type="int", default=180, metavar="segundos"),
+            ),
         ),
     },
 )

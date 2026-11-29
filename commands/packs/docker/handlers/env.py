@@ -114,8 +114,8 @@ def _init(force: bool):
 def _print_next_steps() -> None:
     print("Depois:")
     print("  /docker env list")
-    print("  /docker env start meu-projeto")
-    print("  /docker env stop meu-projeto")
+    print("  /docker env start --env meu-projeto")
+    print("  /docker env stop --env meu-projeto")
 
 
 def _list_environments(environments, only_running=False):

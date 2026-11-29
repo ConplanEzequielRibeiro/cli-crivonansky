@@ -34,14 +34,8 @@ def run(pack, args):
 '''
 
 
-def run(pack, args):
-    parsed = pack.parse_args(args)
-
-    name = parsed.get("name")
-
-    if not name:
-        print("[erro] Informe o nome (--name)")
-        return False, {"error": "informe o nome"}
+def run(pack, parsed):
+    name = parsed["name"]
 
     if "_" in name or any(c.isspace() for c in name):
         print("[erro] O nome não pode conter sublinhados (_) ou espaços em branco.")

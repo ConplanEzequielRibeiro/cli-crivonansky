@@ -139,13 +139,25 @@ def test_db_tools_requires_an_action(executor):
     ok, data, _ = _run(executor, "/db tools")
 
     assert ok is False
-    assert data["error"] == "nenhuma ação especificada"
+    assert data["kind"] == "invalid_action"
+    assert data["actions"] == ["optimize", "install"]
 
 
 def test_db_tools_reports_missing_dump(executor, tmp_path):
     missing = tmp_path / "nao-existe.sql"
 
-    ok, data, _ = _run(executor, f'/db tools --optimize "{missing}"')
+    ok, data, _ = _run(executor, f'/db tools optimize --file "{missing}"')
 
     assert ok is False
     assert "arquivo não encontrado" in data["error"]
+
+
+def test_db_tools_install_requires_database(executor, tmp_path):
+    dump = tmp_path / "dump.sql"
+    dump.write_text("-- vazio\n", encoding="utf-8")
+
+    ok, data, _ = _run(executor, f'/db tools install --file "{dump}"')
+
+    assert ok is False
+    assert data["kind"] == "missing_required"
+    assert data["missing"] == ["database"]
