@@ -28,9 +28,14 @@ def calls(monkeypatch):
         recorded.append((pack.name, list(parsed.raw)))
         return None
 
+    def raw(pack, argv):
+        recorded.append((pack.name, list(argv)))
+        return True, {"raw": list(argv)}
+
     module.run = run
     module.fail = fail
     module.silent = silent
+    module.raw = raw
     monkeypatch.setitem(sys.modules, "fake_pack_handlers", module)
     return recorded
 
@@ -177,6 +182,57 @@ def test_manifest_rejects_pack_without_subcommands():
 def test_manifest_rejects_subcommand_without_schema():
     with pytest.raises(ValueError, match="sem schema"):
         SubCommand("<antigo>", "fake_pack_handlers:run")
+
+
+def _passthrough_manifest():
+    return PackManifest(
+        COMMAND="harness",
+        DESCRIPTION="x",
+        SUBS={
+            "run": SubCommand(
+                "<tarefa> [--chave valor ...]",
+                "fake_pack_handlers:raw",
+                description="Executa uma tarefa",
+                passthrough=True,
+            )
+        },
+    )
+
+
+def test_passthrough_receives_raw_argv(calls):
+    command = PackCommand(_passthrough_manifest())
+
+    ok, data = command.execute(["run", "code:search", "--pattern", "foo"])
+
+    assert ok is True
+    assert data == {"raw": ["code:search", "--pattern", "foo"]}
+    assert calls == [("harness", ["code:search", "--pattern", "foo"])]
+
+
+def test_passthrough_help_uses_the_free_usage(capsys):
+    command = PackCommand(_passthrough_manifest())
+
+    ok, data = command.execute(["run", "--help"])
+
+    out = capsys.readouterr().out
+    assert ok is True and data == {"help": True}
+    assert "/harness run <tarefa> [--chave valor ...]" in out
+    assert "Executa uma tarefa" in out
+
+
+def test_passthrough_requires_usage():
+    with pytest.raises(ValueError, match="exige usage"):
+        SubCommand("", "fake_pack_handlers:raw", passthrough=True)
+
+
+def test_passthrough_rejects_options_and_actions():
+    with pytest.raises(ValueError, match="não combina"):
+        SubCommand(
+            "<x>",
+            "fake_pack_handlers:raw",
+            options=(Option("x"),),
+            passthrough=True,
+        )
 
 
 def test_subcommand_load_rejects_malformed_target():

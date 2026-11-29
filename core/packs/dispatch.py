@@ -96,13 +96,16 @@ class PackCommand(Command):
             return True, {"help": True}
 
         try:
-            parsed = parse(spec, list(rest))
+            parsed = parse(spec, list(rest)) if not spec.passthrough else None
         except ArgError as exc:
             print(f"[red]{escape(exc.message)}[/red]")
             print(self._sub_usage(sub, spec))
             return False, exc.payload(self._error_usage(sub, spec, list(rest)))
 
-        result = spec.load()(self, parsed)
+        if spec.passthrough:
+            result = spec.load()(self, list(rest))
+        else:
+            result = spec.load()(self, parsed)
 
         if result is None:  # contrato defensivo do executor
             return True, None

@@ -21,6 +21,10 @@ class SubCommand:
 
     ``usage`` é um override documental: quando vazio, o usage é gerado de
     ``actions``/``options``. ``default_action`` só vale para subcomandos com ações.
+
+    ``passthrough`` entrega a ``argv`` crua ao handler, sem schema: é o escape
+    hatch para packs cujo catálogo de parâmetros é dinâmico (ex.: tarefas do
+    harness). Nesse modo ``usage`` é obrigatório e não há ``options``/``actions``.
     """
 
     usage: str
@@ -29,12 +33,20 @@ class SubCommand:
     actions: tuple[Action, ...] = ()
     options: tuple[Option, ...] = ()
     default_action: str | None = None
+    passthrough: bool = False
 
     def __post_init__(self) -> None:
         if not self.target:
             raise ValueError("subcomando sem target")
 
-        if not self.options and not self.actions:
+        if self.passthrough:
+            if not self.usage:
+                raise ValueError("subcomando passthrough exige usage")
+            if self.options or self.actions:
+                raise ValueError(
+                    "passthrough não combina com options/actions"
+                )
+        elif not self.options and not self.actions:
             raise ValueError(
                 "subcomando sem schema (informe options ou actions)"
             )
