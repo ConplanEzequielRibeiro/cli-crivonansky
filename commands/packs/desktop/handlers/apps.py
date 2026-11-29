@@ -16,19 +16,15 @@ PACK_EXE = PACK_ROOT / "bin" / "VirtualDesktop11.exe"
 LEGACY_EXE = COMMANDS_ROOT / "complements" / "load_app_plugin" / "VirtualDesktop11.exe"
 
 
-def run(pack, args):
-    parsed = _parse_args(args)
-    workspace = parsed.get("workspace")
+def run(pack, parsed):
+    workspace = parsed["workspace"]
 
     if workspace:
-        if isinstance(workspace, str):
-            return _run_workspace(workspace)
-        print("Use --workspace <nome> para carregar um workspace")
-        return False, {"error": "--workspace requer um nome"}
+        return _run_workspace(workspace)
 
-    app = parsed.get("app")
-    desktop = parsed.get("desktop")
-    params = parsed.get("params", "")
+    app = parsed["app"]
+    desktop = parsed["desktop"]
+    params = parsed["params"] or ""
 
     if not app:
         print(
@@ -311,28 +307,3 @@ def _spawn_app(app_command, params_str=""):
         command = ["cmd", "/c", *command]
 
     return subprocess.Popen(command)
-
-
-def _parse_args(args):
-    """Igual ao parse genérico, mas aceita o app como primeiro posicional."""
-    result = {}
-    positional = []
-    i = 0
-
-    while i < len(args):
-        if args[i].startswith("--"):
-            key = args[i][2:]
-            if i + 1 < len(args) and not args[i + 1].startswith("--"):
-                result[key] = args[i + 1]
-                i += 2
-            else:
-                result[key] = True
-                i += 1
-        else:
-            positional.append(args[i])
-            i += 1
-
-    if "app" not in result and positional:
-        result["app"] = positional[0]
-
-    return result

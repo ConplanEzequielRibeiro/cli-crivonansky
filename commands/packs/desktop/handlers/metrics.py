@@ -11,9 +11,8 @@ from commands.complements.work_analysis import WorkAnalysis
 from core.packs.config import desktop_metrics_file
 
 
-def run(pack, args):
-    parsed = pack.parse_args(args)
-    metrics_file = parsed.get("file")
+def run(pack, parsed):
+    metrics_file = parsed["file"]
 
     if not metrics_file:
         metrics_file = desktop_metrics_file()

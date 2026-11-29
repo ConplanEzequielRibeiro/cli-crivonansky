@@ -46,6 +46,14 @@ def test_apps_requires_an_app(executor):
     assert data["error"] == "app não informado"
 
 
+def test_apps_rejects_positional_app(executor):
+    ok, data, _ = _run(executor, "/desktop apps chrome")
+
+    assert ok is False
+    assert data["kind"] == "unexpected_argument"
+    assert data["argument"] == "chrome"
+
+
 def test_apps_unknown_workspace_lists_available(tmp_path, monkeypatch):
     config = tmp_path / "crivonansky.json"
     monkeypatch.setenv("CRIVONANSKY_CONFIG", str(config))
@@ -92,11 +100,20 @@ def test_apps_workspace_skips_missing_binaries(tmp_path, monkeypatch):
     assert "[SKIP]" in output
 
 
-def test_task_requires_arguments(executor):
+def test_task_requires_an_action(executor):
     ok, data, _ = _run(executor, "/desktop task")
 
     assert ok is False
-    assert data["error"] == "uso incompleto"
+    assert data["kind"] == "invalid_action"
+    assert data["actions"] == ["start", "resume", "report", "list"]
+
+
+def test_task_requires_code(executor):
+    ok, data, _ = _run(executor, "/desktop task start")
+
+    assert ok is False
+    assert data["kind"] == "missing_required"
+    assert data["missing"] == ["code"]
 
 
 def test_metrics_without_config_asks_for_file(tmp_path, monkeypatch):

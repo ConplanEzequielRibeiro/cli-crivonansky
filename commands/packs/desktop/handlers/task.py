@@ -5,16 +5,10 @@ from commands.complements.task_plugin.services import TaskService
 from core.packs.helpers.proc import ps_launch
 
 
-def run(pack, args):
-    if (
-        not args
-        or (args[0] not in ["start", "resume", "report", "list"])
-        or (args[0] != "list" and len(args) < 2)
-    ):
-        print("Uso: task <start|resume|report|list> <codigo>")
-        return False, {"error": "uso incompleto"}
+def run(pack, parsed):
+    action = parsed.action
 
-    if args[0] == "list":
+    if action == "list":
         service = TaskService()
         tasks = service.list_all()
 
@@ -29,11 +23,8 @@ def run(pack, args):
 
         return True, {"tasks": tasks}
 
-    if args[0] == "report":
-        codigo = args[1] if len(args) > 1 else None
-        if not codigo:
-            print("Informe o código da task")
-            return False, {"error": "código não informado"}
+    if action == "report":
+        codigo = parsed["code"]
         service = TaskService()
 
         report = service.report(codigo)
@@ -41,7 +32,8 @@ def run(pack, args):
         return True, {"report": report}
 
     # Monta comando da tool
-    cmd = ["py -m ", "commands.complements.task_plugin.cli"] + args
+    codigo = parsed["code"]
+    cmd = ["py", "-m", "commands.complements.task_plugin.cli", action, codigo]
 
     # Monta comando PowerShell
     ps_command = (
@@ -53,7 +45,7 @@ def run(pack, args):
     if not ps_launch(ps_command, width=70, height=20):
         return False, {"error": "falha ao abrir o PowerShell"}
     print("Task iniciada em nova janela.")
-    return True, {"action": args[0], "code": args[1], "opened": True}
+    return True, {"action": action, "code": codigo, "opened": True}
 
 
 def _fmt(td):
