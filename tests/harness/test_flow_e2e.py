@@ -4,8 +4,8 @@ import yaml
 
 from commands.complements.harness_core.catalog import load_tasks
 from commands.complements.harness_core.engine import HarnessEngine
-from commands.harness import HarnessCommand
-from commands.harness_state import HarnessStateCommand
+from commands.complements.harness_core.packs import manifests
+from core.packs.dispatch import PackCommand
 
 STATE_BLOCK = """```crivonansky-state
 tarefa: ajuste-veiculo
@@ -37,7 +37,7 @@ def _setup(tmp_path):
 
 def test_full_flow(tmp_path, capsys, monkeypatch):
     config_path, ws = _setup(tmp_path)
-    cmd = HarnessCommand()
+    cmd = PackCommand(manifests()["harness"])
 
     # 1. skeleton (gera o mapa) e ask com contexto de mapa
     ok, _ = cmd.execute(["run", "code:skeleton", "--config", config_path])
@@ -68,7 +68,7 @@ def test_full_flow(tmp_path, capsys, monkeypatch):
     assert "Ação" in results[0]["text"]
 
     # 3. state save pelo atalho (confirmação y), depois state load (D3: comando próprio)
-    state_cmd = HarnessStateCommand()
+    state_cmd = PackCommand(manifests()["harness_state"])
     monkeypatch.setattr("builtins.input", lambda *_: "y")
     ok, _ = state_cmd.execute(["save", "--content", STATE_BLOCK, "--config", config_path])
     assert ok

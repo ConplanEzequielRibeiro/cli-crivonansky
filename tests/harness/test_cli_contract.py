@@ -2,29 +2,24 @@
 
 import yaml
 
-from commands.complements.harness_core import cli
-from commands.harness_clean import HarnessCleanCommand
-from commands.harness_cli import HarnessCliCommand
-from commands.harness_exec import HarnessExecCommand
-from commands.harness_patch import HarnessPatchCommand
-from commands.harness_state import HarnessStateCommand
-from commands.harness_validate import HarnessValidateCommand
-from commands.harness_watch import HarnessWatchCommand
+from commands.complements.harness_core import cli, packs
 
 
-def test_commands_have_pack_and_name():
+def test_manifests_have_command_and_name():
     expected = {
-        HarnessExecCommand: ("harness-exec", "harness_exec"),
-        HarnessPatchCommand: ("harness-patch", "harness_patch"),
-        HarnessValidateCommand: ("harness-validate", "harness_validate"),
-        HarnessStateCommand: ("harness-state", "harness_state"),
-        HarnessWatchCommand: ("harness-watch", "harness_watch"),
-        HarnessCleanCommand: ("harness-clean", "harness_clean"),
-        HarnessCliCommand: ("harness-cli", "harness_cli"),
+        "harness": "harness",
+        "harness_exec": "harness-exec",
+        "harness_patch": "harness-patch",
+        "harness_validate": "harness-validate",
+        "harness_state": "harness-state",
+        "harness_watch": "harness-watch",
+        "harness_clean": "harness-clean",
+        "harness_cli": "harness-cli",
     }
-    for cls, (name, pack) in expected.items():
-        assert cls.name == name
-        assert cls.pack == pack
+    manifests = packs.manifests()
+    for pack_id, command in expected.items():
+        assert manifests[pack_id].COMMAND == command
+        assert manifests[pack_id].NAME == pack_id
 
 
 def test_cli_tasks_counts_by_pack():

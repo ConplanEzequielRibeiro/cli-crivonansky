@@ -1,38 +1,35 @@
 """Registro leve dos packs do harness.
 
-Lê apenas os manifestos ``pack.py`` (constantes), sem importar handlers. Assim o
-comando de mapeamento sabe o dono de qualquer tarefa sem carregar os outros packs.
+Os manifestos vivem em ``commands/packs/<pack>/pack.py`` e são descobertos pelo
+registry do core. Este módulo não importa handlers: só lê as constantes do
+manifesto (``TASKS``, ``COMMAND``...) e delega o carregamento a ``LOAD_TASKS``.
 """
 
-from importlib import import_module
+from __future__ import annotations
+
 from typing import Iterable
+
+from .pack_manifest import HarnessPackManifest
 
 CORE = "core"
 CORE_TASKS = ("env:check", "prompt")
 
-KNOWN_PACKS = (
-    "harness",
-    "harness_exec",
-    "harness_patch",
-    "harness_validate",
-    "harness_state",
-    "harness_watch",
-    "harness_clean",
-    "harness_cli",
-)
-
-_CACHE: dict[str, str] | None = None
+_CACHE: dict[str, HarnessPackManifest] | None = None
+_OWNER: dict[str, str] | None = None
 
 
-def _module(pack: str):
-    package = __package__ or "commands.complements.harness"
-    root = package.rsplit(".", 1)[0] if "." in package else "commands.complements"
-    return import_module(f"{root}.{pack}.pack")
+def manifests() -> dict[str, HarnessPackManifest]:
+    """Manifestos do harness por id de pack (``harness_exec``, ...)."""
+    global _CACHE
+    if _CACHE is None:
+        from core.packs.registry import discover
 
-
-def manifests() -> dict[str, object]:
-    """Manifestos por pack (import leve, sem handlers)."""
-    return {name: _module(name) for name in KNOWN_PACKS}
+        _CACHE = {
+            folder: manifest
+            for folder, manifest in discover()
+            if isinstance(manifest, HarnessPackManifest)
+        }
+    return dict(_CACHE)
 
 
 def build_owner(items: Iterable[tuple[str, Iterable[str]]]) -> dict[str, str]:
@@ -50,12 +47,12 @@ def build_owner(items: Iterable[tuple[str, Iterable[str]]]) -> dict[str, str]:
 
 def owner_map(refresh: bool = False) -> dict[str, str]:
     """Mapa completo ``tarefa -> pack`` (inclui as tarefas de core)."""
-    global _CACHE
-    if _CACHE is None or refresh:
+    global _OWNER
+    if _OWNER is None or refresh:
         items = [(name, manifest.TASKS) for name, manifest in manifests().items()]
         items.append((CORE, CORE_TASKS))
-        _CACHE = build_owner(items)
-    return dict(_CACHE)
+        _OWNER = build_owner(items)
+    return dict(_OWNER)
 
 
 def owner_of(task: str) -> str | None:
@@ -88,6 +85,8 @@ def is_enabled(config: dict, pack: str) -> bool:
 
 
 def load_tasks() -> None:
-    """Carrega os handlers de todos os packs conhecidos (cada um é lazy)."""
-    for name in KNOWN_PACKS:
-        _module(name).load_tasks()
+    """Carrega os handlers de todos os packs do harness (cada um é lazy)."""
+    for manifest in manifests().values():
+        loader = manifest.LOAD_TASKS
+        if loader is not None:
+            loader()

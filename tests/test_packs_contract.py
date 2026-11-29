@@ -87,15 +87,14 @@ def test_task_params_are_reachable_as_kebab_flags():
             assert params == {name: value}, f"{spec.name}: {flag} não volta em {name}"
 
 
-@pytest.mark.parametrize("command", ["harness", "harness-exec", "harness-clean"])
-def test_harness_help_does_not_advertise_param(command):
-    from commands.harness import HarnessCommand
-    from commands.harness_clean import HarnessCleanCommand
-    from commands.harness_exec import HarnessExecCommand
+@pytest.mark.parametrize("pack_id", ["harness", "harness_exec", "harness_clean"])
+def test_harness_help_does_not_advertise_param(pack_id):
+    from commands.complements.harness_core.packs import manifests
 
-    classes = {
-        "harness": HarnessCommand,
-        "harness-exec": HarnessExecCommand,
-        "harness-clean": HarnessCleanCommand,
-    }
-    assert "--param" not in classes[command]().help_text
+    manifest = manifests()[pack_id]
+    text = "\n".join(
+        line
+        for sub, spec in manifest.SUBS.items()
+        for line in usage_lines(manifest.COMMAND, sub, spec)
+    )
+    assert "--param" not in text

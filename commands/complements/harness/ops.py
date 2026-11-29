@@ -93,10 +93,11 @@ def _add_tools_info(info: dict, config_path_arg: str | None = None) -> None:
     try:
         from commands.complements.harness_core import packs
 
-        info["packs"] = ", ".join(packs.KNOWN_PACKS)
+        names = list(packs.manifests())
+        info["packs"] = ", ".join(names)
         info["packs_enabled"] = ", ".join(
             f"{name}={'on' if packs.is_enabled(config, name) else 'off'}"
-            for name in packs.KNOWN_PACKS
+            for name in names
         )
     except Exception:  # noqa: BLE001 - informativo
         pass
@@ -124,11 +125,8 @@ def _add_tools_info(info: dict, config_path_arg: str | None = None) -> None:
             effective = []
             released = []
             manifests = packs.manifests()
-            for name in packs.KNOWN_PACKS:
+            for name, manifest in manifests.items():
                 if not packs.is_enabled(config, name):
-                    continue
-                manifest = manifests.get(name)
-                if manifest is None:
                     continue
                 denied, _source = effective_llm_denied(policy, manifest)
                 owned = set(getattr(manifest, "TASKS", ()) or ())
@@ -346,7 +344,7 @@ def install(
         if ok:
             from commands.complements.harness_core import packs
 
-            details = (details + "\npacks: " + ", ".join(packs.KNOWN_PACKS)).strip()
+            details = (details + "\npacks: " + ", ".join(packs.manifests())).strip()
         progress.finish("verificação concluída" if ok else "falha na verificação")
         summary = "dependências OK (check-only)" if ok else "falha na verificação das dependências"
     else:

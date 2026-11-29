@@ -5,7 +5,6 @@ import yaml
 from commands.complements.harness_cli.tasks import cli as cli_tasks
 from commands.complements.harness_core import cli, packs, prompting
 from commands.complements.harness_core.engine import HarnessEngine
-from commands.harness_cli import HarnessCliCommand
 from core.command import Command
 from core.executor import CommandExecutor
 from core.registry import CommandRegistry
@@ -50,8 +49,10 @@ def test_manifest_and_owner():
 
 
 def test_command_declares_pack_and_name():
-    assert HarnessCliCommand.name == "harness-cli"
-    assert HarnessCliCommand.pack == "harness_cli"
+    manifest = packs.manifests()["harness_cli"]
+
+    assert manifest.COMMAND == "harness-cli"
+    assert manifest.NAME == "harness_cli"
 
 
 def test_tasks_subcommand_lists_pack_and_core_tasks():

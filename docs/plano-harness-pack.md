@@ -92,14 +92,14 @@ Contrato resultante para cada pack:
 - Critério: pacotes existentes intactos; `pytest tests -q` verde.
 
 ### F2 — Entradas viram packs reais
-- [ ] `harness_core/pack_manifest.py` (`HarnessPackManifest`, opções comuns, `capability_subs`).
-- [ ] `commands/packs/harness*/pack.py` com `PACK` + `TASKS` + `DEFAULT_LLM_DENIED`.
-- [ ] Handlers finos: `lifecycle`, `ask`, `hooks`, `common`, `shortcuts`.
-- [ ] `harness_core/commands.py`: funções de execução (sem despacho).
-- [ ] `harness_core/cli.py` reduzido a fachada de compatibilidade (`execute` → `PackCommand`).
-- [ ] `harness_core/packs.py` via `discover()`; fim do `KNOWN_PACKS`/`__package__`.
-- [ ] Remoção de `commands/harness*.py`.
-- [ ] `prompting.py`, `ops.py` e testes ajustados ao manifesto-objeto.
+- [x] `harness_core/pack_manifest.py` (`HarnessPackManifest`, opções comuns, `capability_subs`).
+- [x] `commands/packs/harness*/pack.py` com `PACK` + `TASKS` + `DEFAULT_LLM_DENIED`.
+- [x] Handlers finos: `lifecycle`, `ask`, `hooks`, `common`, `shortcuts`.
+- [x] `harness_core/commands.py`: funções de execução (sem despacho).
+- [x] `harness_core/cli.py` reduzido a fachada de compatibilidade (`execute` → `PackCommand`).
+- [x] `harness_core/packs.py` via `discover()`; fim do `KNOWN_PACKS`/`__package__`.
+- [x] Remoção de `commands/harness*.py`.
+- [x] `prompting.py`, `ops.py` e testes ajustados ao manifesto-objeto.
 - Critério: mesmos 8 nomes, 41 tarefas, `harness tasks` com as mesmas contagens, `/help` inalterado em nomes.
 
 ### F3 — Guardas e documentação

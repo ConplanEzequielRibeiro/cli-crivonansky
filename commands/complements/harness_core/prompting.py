@@ -27,7 +27,7 @@ def render(pack: str, config: dict | None = None) -> str:
         "Escritas pedem confirmação; resultados vêm no bloco ```crivonansky-result.\n"
     )
 
-    extra = getattr(manifest, "prompt_extra", None)
+    extra = manifest.PROMPT_EXTRA
     if extra is not None:
         try:
             text += extra(config or {})

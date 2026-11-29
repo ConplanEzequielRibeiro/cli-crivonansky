@@ -4,14 +4,15 @@ import json
 import sys
 from types import SimpleNamespace
 
-from commands.harness import HarnessCommand
-from commands.complements.harness_core import cli
+from commands.complements.harness_core import cli, packs
 from commands.complements.harness_core.args import parse_run_args
 from commands.complements.harness_core.task_types import TaskResult
+from commands.packs.harness.handlers import ask as ask_handler
+from core.packs.dispatch import PackCommand
 
 
 def test_help_lists_lifecycle_and_contract_subcommands():
-    text = HarnessCommand().help_text
+    text = PackCommand(packs.manifests()["harness"]).get_usage()
 
     for subcommand in (
         "install",
@@ -26,7 +27,7 @@ def test_help_lists_lifecycle_and_contract_subcommands():
         "tasks",
         "runs",
         "hooks",
-        "env:check",
+        "env-check",
     ):
         assert subcommand in text
 
@@ -38,9 +39,9 @@ def test_start_forwards_no_docker_flag(monkeypatch):
         captured.update(kwargs)
         return TaskResult(True, "ok")
 
-    monkeypatch.setattr("commands.harness.ops.start", fake_start)
+    monkeypatch.setattr("commands.complements.harness.ops.start", fake_start)
 
-    ok, data = HarnessCommand().execute(["start", "--no-docker"])
+    ok, data = cli.execute("harness", ["start", "--no-docker"])
 
     assert ok is True
     assert captured["no_docker"] is True
@@ -69,7 +70,7 @@ def test_db_context_summarizes_schema_catalog(tmp_path):
         encoding="utf-8",
     )
 
-    text = HarnessCommand()._db_context(SimpleNamespace(workspace=str(tmp_path)))
+    text = ask_handler.db_context(SimpleNamespace(workspace=str(tmp_path)))
 
     assert "### tb_clientes" in text
     assert "Clientes" in text
@@ -78,7 +79,7 @@ def test_db_context_summarizes_schema_catalog(tmp_path):
 
 
 def test_db_context_reports_missing_catalog(tmp_path):
-    text = HarnessCommand()._db_context(SimpleNamespace(workspace=str(tmp_path)))
+    text = ask_handler.db_context(SimpleNamespace(workspace=str(tmp_path)))
 
     assert "schema-catalog.json não encontrado" in text
 
@@ -147,9 +148,7 @@ def test_ask_no_clipboard_does_not_copy(monkeypatch, tmp_path):
 
     monkeypatch.setitem(sys.modules, "pyperclip", Boom)
 
-    ok, data = HarnessCommand()._ask(
-        None, ["--question", "pergunta?", "--context", " ", "--no-clipboard"]
-    )
+    ok, data = ask_handler.ask(None, "pergunta?", " ", None, True)
 
     assert ok is True
     assert data["copied"] is False

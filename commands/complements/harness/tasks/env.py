@@ -81,11 +81,8 @@ def _llm_policy_lines(config: dict) -> list[str]:
         "substitui o padrao de cada pack (inclusive lista vazia)"
     ]
     manifests = packs.manifests()
-    for name in packs.KNOWN_PACKS:
+    for name, manifest in manifests.items():
         if not packs.is_enabled(config, name):
-            continue
-        manifest = manifests.get(name)
-        if manifest is None:
             continue
         denied, source = effective_llm_denied(policy, manifest)
         owned = set(getattr(manifest, "TASKS", ()) or ())

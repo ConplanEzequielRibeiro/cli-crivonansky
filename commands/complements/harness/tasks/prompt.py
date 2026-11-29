@@ -125,7 +125,7 @@ def _catalog(ctx) -> str:
     ]
 
     others = []
-    for pack in packs.KNOWN_PACKS:
+    for pack in manifests:
         if pack == "harness" or not packs.pack_tasks(pack):
             continue
         if not packs.is_enabled(config, pack):
