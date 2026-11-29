@@ -108,3 +108,64 @@ def test_handle_text_without_blocks_returns_error(tmp_path):
 
     assert results == []
     assert error is not None
+
+
+def test_handle_text_emits_all_results_in_a_single_payload(tmp_path, monkeypatch):
+    import sys
+    import types
+
+    load_tasks()
+    register(
+        TaskSpec(
+            name="test:ok4",
+            intent="read",
+            description="",
+            required=[],
+            optional=[],
+            handler=lambda ctx, params: TaskResult(True, "ok"),
+        )
+    )
+    path = _config(tmp_path)
+    data = yaml.safe_load(path.read_text(encoding="utf-8"))
+    data["output"]["default_sinks"] = ["clipboard"]
+    path.write_text(yaml.safe_dump(data), encoding="utf-8")
+
+    copied: list[str] = []
+    module = types.ModuleType("pyperclip")
+    module.copy = copied.append
+    module.paste = lambda: ""
+    monkeypatch.setitem(sys.modules, "pyperclip", module)
+
+    engine = HarnessEngine(config_path=str(path), interactive=False)
+    results, error = engine.handle_text(_block("test:ok4") + "\n" + _block("test:ok4"))
+
+    assert error is None and len(results) == 2
+    assert len(copied) == 1
+    assert copied[0] == results[0]["text"] + "\n\n" + results[1]["text"]
+    assert copied[0].count("```crivonansky-result") == 2
+
+
+def test_handle_text_max_blocks_zero_processes_every_block(tmp_path):
+    load_tasks()
+    register(
+        TaskSpec(
+            name="test:ok5",
+            intent="read",
+            description="",
+            required=[],
+            optional=[],
+            handler=lambda ctx, params: TaskResult(True, "ok"),
+        )
+    )
+    path = _config(tmp_path)
+    data = yaml.safe_load(path.read_text(encoding="utf-8"))
+    data["output"]["max_blocks_per_message"] = 1
+    path.write_text(yaml.safe_dump(data), encoding="utf-8")
+    engine = HarnessEngine(config_path=str(path), interactive=False)
+
+    results, error = engine.handle_text(
+        "\n".join(_block("test:ok5") for _ in range(3)), max_blocks=0
+    )
+
+    assert error is None
+    assert len(results) == 3

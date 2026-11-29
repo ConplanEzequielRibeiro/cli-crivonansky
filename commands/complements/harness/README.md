@@ -573,8 +573,10 @@ Variáveis aceitas: `CRIVONANSKY_PYTHON`, `CRIVONANSKY_CLI`, `CRIVONANSKY_CWD`,
 - Teste rápido sem cliente MCP: `python mcp_server.py --selftest`.
 
 - `watch clip` (intervalo `--interval_ms`, padrão 500): reage só a blocos `crivonansky`
-  novos, ignora o próprio `crivonansky-result`, executa pelo mesmo caminho do `exec`
-  (política, y/N, redact, truncamento) e deixa o resultado no clipboard.
+  novos, ignora o próprio `crivonansky-result`, executa todos os blocos da mensagem pelo
+  mesmo caminho do `exec` (política, y/N, redact, truncamento) e devolve os resultados
+  juntos no clipboard, um bloco `crivonansky-result` por comando. `watch.max_blocks`
+  limita a quantidade (padrão 0 = todos).
 - `watch downloads [--path P] [--branch B]`: reconhece `*.patch` (→ `patch:apply`) e
   blocos de estado (→ `state:save`). Só trata arquivos novos desde o início
   (`--include_existing` para os antigos), pergunta sempre, nunca apaga o arquivo e lembra
@@ -744,6 +746,7 @@ Campos relevantes:
 | `output.ask_context` / `ask_budget` / `token_chars` | `ask` | Contextos padrão (`map,db`), orçamento em tokens e caracteres por token |
 | `state.path` | `state:*` | Pasta do estado (padrão: `workspace/state/`); estados antigos são migrados uma vez |
 | `watch.downloads_path` / `watch.patch_branch` | `watch:downloads` | Pasta monitorada (padrão: Downloads do usuário) e branch usada nos patches |
+| `watch.max_blocks` | `watch:clip` | Quantidade de blocos por mensagem do clipboard (padrão 0 = todos; `max_blocks_per_message` vale para `exec`) |
 | `policy.redact.*` | todas as saídas | `enabled`, `patterns`, `columns`, `secrets`, `apply_to`, `keep_raw_log` |
 | `policy.llm_denied_tasks` / `llm_allowed_tasks` | blocos do LLM | Padrão nega `shell:run`, `py:run`, `docker:exec` (e `git:run` no `/harness-exec`); `llm_denied_tasks`, quando definida (mesmo `[]`), substitui a lista do pack |
 | `plugins.cli.enabled` | `/harness-cli` | Liga/desliga o pack de comandos da CLI (padrão: ligado) |

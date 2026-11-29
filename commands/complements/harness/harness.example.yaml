@@ -96,10 +96,11 @@ output:
 # audit:
 #   ledgers_path: "{{PLUGIN_ROOT}}/workspace/knowledge/audits"
 
-# Monitores (watch:downloads) e estado de tarefa.
+# Monitores (watch:clip / watch:downloads) e estado de tarefa.
 # watch:
 #   downloads_path: "C:/Users/voce/Downloads"
 #   patch_branch: ajuste-chat
+#   max_blocks: 0            # watch:clip — 0 = todos os blocos do clipboard
 
 # Estado de tarefa (retomada em outra conversa).
 # Sem este campo: workspace/state/

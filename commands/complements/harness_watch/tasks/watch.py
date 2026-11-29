@@ -53,15 +53,26 @@ def handle_clip(ctx, params):
 
         read = pyperclip.paste
 
+    # O clipboard pode trazer vários blocos de comando; o monitor trata todos
+    # (0 = sem limite) e devolve todos os resultados juntos no clipboard.
+    cfg = (ctx.config.get("watch") or {})
+    max_blocks = as_int(params.get("max_blocks"), as_int(cfg.get("max_blocks"), 0))
+
     def handle(text):
-        results, _error = engine.handle_text(text, yes_allowed=False, origin="llm")
+        results, _error = engine.handle_text(
+            text, yes_allowed=False, origin="llm", max_blocks=max_blocks
+        )
         for item in results:
             print(f"[watch:clip] {item['status']}")
         return results
 
     watcher = watch.ClipWatcher(read, handle)
     reason = _loop(ctx, params, watcher.poll)
-    return TaskResult(True, f"watch:clip encerrado: {reason}", details=f"blocos tratados: {watcher.handled}")
+    return TaskResult(
+        True,
+        f"watch:clip encerrado: {reason}",
+        details=f"blocos tratados: {watcher.handled}",
+    )
 
 
 def handle_downloads(ctx, params):
@@ -103,7 +114,8 @@ def handle_downloads(ctx, params):
 register(TaskSpec(
     name="watch:clip", pack="harness_watch", intent="read",
     description="Monitora o clipboard e executa blocos crivonansky novos (com a política e o y/N do exec)",
-    required=[], optional=["interval_ms", "stop", "max_cycles"], handler=handle_clip,
+    required=[], optional=["interval_ms", "stop", "max_cycles", "max_blocks"],
+    handler=handle_clip,
 ))
 register(TaskSpec(
     name="watch:downloads", pack="harness_watch", intent="read",

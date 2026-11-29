@@ -11,7 +11,7 @@ from . import redact
 from .formatter import format_result, mask_secrets
 from .policy import check_policy, llm_pack_denied
 from .runs import RunStore
-from .sinks import emit
+from .sinks import emit, join_results
 from .task_types import TaskContext
 
 # Confirmação de tarefas de escrita: o host (TUI) pode substituir o ``input()``
@@ -69,20 +69,27 @@ class HarnessEngine:
 
     # ------------------------------------------------------------------
     def handle_text(
-        self, text: str, yes_allowed: bool = False, origin: str | None = None
+        self,
+        text: str,
+        yes_allowed: bool = False,
+        origin: str | None = None,
+        max_blocks: int | None = None,
     ) -> tuple[list[dict], str | None]:
         blocks = extract_blocks(text)
         if not blocks:
             return [], "nenhum bloco ```crivonansky encontrado"
 
         limit = int(self.output.get("max_blocks_per_message") or 5)
+        if max_blocks is not None:
+            # 0 ou negativo = todos os blocos (usado pelo monitor de clipboard).
+            limit = int(max_blocks)
         if limit > 0:
             blocks = blocks[:limit]
 
         results = []
         for raw in blocks:
             result_text, status = self.handle_block(
-                raw, yes_allowed=yes_allowed, origin=origin
+                raw, yes_allowed=yes_allowed, origin=origin, emit_result=False
             )
             results.append({"text": result_text, "status": status})
 
@@ -95,10 +102,28 @@ class HarnessEngine:
                     pass
                 break
 
+        # Todos os resultados vão juntos para os sinks: uma mensagem com vários
+        # blocos devolve vários blocos ``crivonansky-result`` no clipboard.
+        if results:
+            emit(join_results(results), self.sinks)
         return results, None
 
     # ------------------------------------------------------------------
     def handle_block(
+        self,
+        raw: str,
+        yes_allowed: bool = False,
+        origin: str | None = None,
+        emit_result: bool = True,
+    ) -> tuple[str, str]:
+        """Executa um bloco e emite o resultado (``emit_result=False`` só devolve)."""
+        text, status = self._run_block(raw, yes_allowed=yes_allowed, origin=origin)
+        if emit_result:
+            emit(text, self.sinks)
+        return text, status
+
+    # ------------------------------------------------------------------
+    def _run_block(
         self, raw: str, yes_allowed: bool = False, origin: str | None = None
     ) -> tuple[str, str]:
         start = time.time()
@@ -342,5 +367,4 @@ class HarnessEngine:
         except OSError:
             pass
 
-        emit(text, self.sinks)
         return text, status

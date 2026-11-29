@@ -69,7 +69,7 @@ EXPECTED = {
     "state:save": ("write", [], ["content", "file", "clip"]),
     "test:run": ("read", [], ["filter"]),
     "verify": ("read", [], ["filter"]),
-    "watch:clip": ("read", [], ["interval_ms", "stop", "max_cycles"]),
+    "watch:clip": ("read", [], ["interval_ms", "stop", "max_cycles", "max_blocks"]),
     "watch:downloads": (
         "read",
         [],
@@ -137,7 +137,7 @@ PACKS = {
 
 # Hash de EXPECTED (nome -> [intent, required, optional]). Qualquer mudança de
 # assinatura exige atualizar este valor de forma explícita.
-CONTRACT_SHA256 = "1b48e88a3ec8b87b183f95e8fec3ed7183839e7e4741f3752545b534e6a6ed85"
+CONTRACT_SHA256 = "697cfadb0804256cfa664f7b490d920775af0398de90e8fcf585208342e4f718"
 
 
 def _catalog():

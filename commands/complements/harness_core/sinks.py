@@ -3,6 +3,17 @@
 import os
 
 
+def join_results(results: list[dict]) -> str:
+    """Junta vários blocos ``crivonansky-result`` num único texto.
+
+    Cada item é ``{"text": bloco, "status": ...}``. O texto combinado mantém um
+    bloco por resultado, separados por uma linha em branco, para que o clipboard
+    devolva tudo o que veio de uma mensagem com vários comandos.
+    """
+    texts = [item.get("text") or "" for item in results]
+    return "\n\n".join(text for text in texts if text)
+
+
 def emit(text: str, sinks: list[str], file_path: str | None = None) -> None:
     for sink in sinks:
         if sink == "stdout":

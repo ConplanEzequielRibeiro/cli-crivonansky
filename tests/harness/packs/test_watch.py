@@ -87,9 +87,11 @@ def _ctx(tmp_path, **prepared):
 class _Engine:
     def __init__(self):
         self.texts = []
+        self.max_blocks = []
 
-    def handle_text(self, text, yes_allowed=False, origin=None):
+    def handle_text(self, text, yes_allowed=False, origin=None, max_blocks=None):
         self.texts.append((text, origin))
+        self.max_blocks.append(max_blocks)
         return [{"status": "success"}], None
 
 
@@ -108,6 +110,25 @@ def test_watch_clip_task_runs_blocks_as_llm_origin_until_max_cycles(tmp_path):
 
     assert result.success and "3 ciclo(s)" in result.summary
     assert engine.texts == [(BLOCK, "llm")]
+    assert engine.max_blocks == [0]
+
+
+def test_watch_clip_sends_every_block_to_the_engine(tmp_path):
+    two_blocks = BLOCK + "\n\n" + BLOCK
+    clip = {"v": ""}
+    engine = _Engine()
+
+    def sleep(_):
+        clip["v"] = two_blocks
+
+    ctx = _ctx(tmp_path, engine=engine, read_clip=lambda: clip["v"], sleep=sleep)
+
+    watch_task.handle_clip(ctx, {"max_cycles": 2})
+
+    # O clipboard inteiro (todos os blocos) vai para o engine, sem o limite
+    # de max_blocks_per_message usado pelo exec.
+    assert engine.texts == [(two_blocks, "llm")]
+    assert engine.max_blocks == [0]
 
 
 def test_watch_stop_flag_ends_loop(tmp_path):

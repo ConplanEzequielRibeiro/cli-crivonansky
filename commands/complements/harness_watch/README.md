@@ -22,6 +22,10 @@ Atalhos: `clip`, `downloads`.
 - `watch:clip`
 - `watch:downloads`
 
+`watch:clip` trata todos os blocos `crivonansky` de uma mensagem (configurável em
+`watch.max_blocks`, padrão 0 = todos) e devolve um bloco `crivonansky-result` por
+comando, juntos no clipboard.
+
 Tarefas de core disponíveis em qualquer comando: `env:check`, `prompt`.
 
 ## Política
