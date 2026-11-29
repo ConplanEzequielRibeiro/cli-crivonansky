@@ -20,7 +20,6 @@ def test_help_lists_lifecycle_and_contract_subcommands():
         "stop",
         "prepare",
         "config",
-        "exec",
         "run",
         "ask",
         "tasks",
@@ -28,6 +27,8 @@ def test_help_lists_lifecycle_and_contract_subcommands():
         "hooks",
     ):
         assert subcommand in text
+    for removed in ("exec", "patch-apply", "watch-clip", "state-save", "cli-list"):
+        assert removed not in text
 
 
 def test_start_forwards_no_docker_flag(monkeypatch):
@@ -43,7 +44,6 @@ def test_start_forwards_no_docker_flag(monkeypatch):
 
     assert ok is True
     assert captured["no_docker"] is True
-    assert captured["with_rag"] is False
     assert data["summary"] == "ok"
 
 

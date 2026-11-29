@@ -24,7 +24,6 @@ def install(pack, args):
             skip_docker=args.get("skip_docker", False),
             check_only=args.get("check_only", False),
             python_exe=args.get("python"),
-            with_rag=args.get("with_rag", False),
         )
     )
 
@@ -34,7 +33,6 @@ def start(pack, args):
 
     return _op(
         ops.start(
-            with_rag=args.get("rag", False),
             no_docker=args.get("no_docker", False),
             config_path_arg=args.get("config"),
         )
@@ -58,8 +56,6 @@ def prepare(pack, args):
     return _op(
         ops.prepare(
             full=args.get("full", False),
-            with_rag=args.get("rag", False),
-            sync=args.get("sync", False),
             no_docker=args.get("no_docker", False),
             config_path_arg=args.get("config"),
         )

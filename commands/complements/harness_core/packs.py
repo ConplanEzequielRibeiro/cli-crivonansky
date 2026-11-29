@@ -1,28 +1,17 @@
-"""Registro leve dos packs e capacidades do harness.
-
-Depois do F4 existe **um** pack registrado (``/harness``). As sete capacidades
-(``harness_exec``, ``harness_patch``...) são metadados em
-:mod:`commands.complements.harness_core.capabilities` e escopam ownership,
-política e prompt sem virarem comandos.
-"""
+"""Registro leve do pack de mapeamento (um único ``/harness``)."""
 
 from __future__ import annotations
 
 from typing import Iterable
 
-from .capabilities import BY_KEY, BY_NAME, CAPABILITIES, NAMES
 from .pack_manifest import HarnessPackManifest
 
+PACK = "harness"
 CORE = "core"
 CORE_TASKS = ("env:check", "prompt")
 
 _CACHE: dict[str, HarnessPackManifest] | None = None
 _OWNER: dict[str, str] | None = None
-
-
-def capabilities():
-    """Capacidades do harness (dados puros)."""
-    return CAPABILITIES
 
 
 def manifests() -> dict[str, HarnessPackManifest]:
@@ -40,7 +29,7 @@ def manifests() -> dict[str, HarnessPackManifest]:
 
 
 def harness_manifest() -> HarnessPackManifest:
-    return manifests()["harness"]
+    return manifests()[PACK]
 
 
 def build_owner(items: Iterable[tuple[str, Iterable[str]]]) -> dict[str, str]:
@@ -61,10 +50,9 @@ def owner_map(refresh: bool = False) -> dict[str, str]:
     global _OWNER
     if _OWNER is None or refresh:
         items = [
-            (capability.NAME, capability.TASKS) for capability in CAPABILITIES
+            (PACK, harness_manifest().TASKS),
+            (CORE, CORE_TASKS),
         ]
-        items.append(("harness", harness_manifest().TASKS))
-        items.append((CORE, CORE_TASKS))
         _OWNER = build_owner(items)
     return dict(_OWNER)
 
@@ -76,79 +64,35 @@ def owner_of(task: str) -> str | None:
 def pack_tasks(pack: str) -> list[str]:
     if pack == CORE:
         return list(CORE_TASKS)
-    if pack in BY_NAME:
-        return list(BY_NAME[pack].TASKS)
     return list(harness_manifest().TASKS)
 
 
 def pack_command(pack: str) -> str | None:
-    """Comando que executa o dono. Depois do F4, a família é toda ``/harness``."""
+    """Comando que executa o dono (a família é toda ``/harness``)."""
     if pack == CORE:
         return None
-    return "harness"
+    return PACK
 
 
 def pack_label(pack: str) -> str:
-    """Rótulo legado do dono (``harness-exec``), útil em mensagens."""
-    if pack in BY_NAME:
-        return BY_NAME[pack].COMMAND
-    return "harness"
+    return pack if pack == CORE else PACK
 
 
 def config_key(pack: str) -> str:
-    """Chave curta em ``plugins.*`` (harness_exec -> exec)."""
-    if pack in BY_NAME:
-        return BY_NAME[pack].KEY
-    return "harness"
+    return PACK
 
 
 def is_enabled(config: dict | None, pack: str) -> bool:
-    """Pack/capacidade habilitado?
-
-    Aceita o formato legado ``plugins.<chave>.enabled`` e o novo
-    ``plugins.harness.capabilities.<chave>.enabled``.
-    """
+    """Pack habilitado? (``plugins.harness.enabled``, padrão ``true``)."""
     config = config or {}
     plugins = config.get("plugins") or {}
-
-    if pack in ("harness", CORE):
-        node = plugins.get("harness") or {}
-        return node.get("enabled", True) is not False
-
-    key = config_key(pack)
-    legacy = plugins.get(key) or {}
-    if "enabled" in legacy:
-        return legacy["enabled"] is not False
-
-    harness = plugins.get("harness") or {}
-    caps = harness.get("capabilities") or {}
-    node = caps.get(key) or {}
+    node = plugins.get(PACK) or {}
     return node.get("enabled", True) is not False
 
 
 def allows(pack: str | None, owner: str | None) -> bool:
     """O comando ``pack`` pode executar uma tarefa do dono ``owner``?"""
-    if not owner or owner == CORE:
-        return True
-    if not pack:
-        return True
-    if pack == "harness":
-        return owner == "harness" or owner in BY_NAME
-    return owner == pack
-
-
-def policy_target(owner: str | None):
-    """Objeto com ``DEFAULT_LLM_DENIED``/``TASKS`` para a política do dono."""
-    if owner in BY_NAME:
-        return BY_NAME[owner]
-    return harness_manifest()
-
-
-def policy_targets() -> list[tuple[str, object]]:
-    """``(nome, alvo)`` para o diagnóstico de política (harness + capacidades)."""
-    targets: list[tuple[str, object]] = [("harness", harness_manifest())]
-    targets.extend((capability.NAME, capability) for capability in CAPABILITIES)
-    return targets
+    return not owner or owner == CORE or not pack or owner == pack or pack == PACK
 
 
 def load_tasks() -> None:
@@ -161,13 +105,9 @@ def load_tasks() -> None:
 __all__ = [
     "CORE",
     "CORE_TASKS",
-    "BY_KEY",
-    "BY_NAME",
-    "CAPABILITIES",
-    "NAMES",
+    "PACK",
     "allows",
     "build_owner",
-    "capabilities",
     "config_key",
     "harness_manifest",
     "is_enabled",
@@ -178,6 +118,4 @@ __all__ = [
     "pack_command",
     "pack_label",
     "pack_tasks",
-    "policy_target",
-    "policy_targets",
 ]

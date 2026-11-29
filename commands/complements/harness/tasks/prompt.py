@@ -2,7 +2,6 @@
 
 from commands.complements.harness_core import packs
 from commands.complements.harness_core.catalog import register
-from commands.complements.harness_core.policy import DEFAULT_LLM_DENIED
 from commands.complements.harness_core.task_types import TaskResult, TaskSpec
 
 # Tamanho máximo dos parâmetros/descrição em cada linha do catálogo.
@@ -10,7 +9,7 @@ MAX_PARAMS = 6
 MAX_DESCRIPTION = 100
 CATALOG_PLACEHOLDER = "__CATALOGO__"
 
-INSTRUCTIONS = """Você está conectado a um harness local de desenvolvimento de um sistema legado (PHP, MySQL, JS).
+INSTRUCTIONS = """Você está conectado a um harness local de mapeamento de um sistema legado (PHP, MySQL, JS).
 Você NÃO tem acesso direto a arquivos, terminal ou banco de dados.
 
 Para pedir uma ação, responda com UM ou mais blocos de código no formato:
@@ -37,23 +36,12 @@ Regras:
    supor o que faltou ou repetir a mesma chamada. O esqueleto é só um índice: para
    detalhar um diretório use `code:skeleton level=dir path=<diretório>`.
 6. Prefira tarefas de leitura para investigar antes de propor mudanças.
-7. Para alterar código, proponha o diff unificado e informe `branch` (nunca uma branch
-   protegida). Quem aplica é o usuário, com `/harness run patch:apply --file <diff>`;
-   o harness preserva encoding/CRLF/BOM do arquivo.
+7. Para alterar código fora do harness, o usuário aplica o patch com `/dev git`
+   (`git apply`); o mapa não altera arquivos do repositório.
 8. Após emitir blocos, PARE e aguarde o bloco ```crivonansky-result.
 9. Nunca invente resultados. Se o status for failure/error/denied/timeout, leia o
    summary/details antes de tentar de novo.
-10. Ao terminar (ou ao pedir para parar), encerre com UM bloco de estado, para a tarefa
-    poder ser retomada numa conversa nova:
-
-```crivonansky-state
-tarefa: <nome curto>
-decisoes: [<o que ficou decidido>]
-arquivos: [<caminhos relativos ao repositório>]
-pendencias: [<o que falta>]
-proximo_passo: <uma frase>
-```
-11. Dados pessoais e segredos aparecem mascarados nos resultados (`[redact: ...]`);
+10. Dados pessoais e segredos aparecem mascarados nos resultados (`[redact: ...]`);
     não tente contorná-los."""
 
 
@@ -90,19 +78,13 @@ def _task_lines(pack: str, specs: dict) -> list[str]:
 
 
 def _denied(config: dict) -> str:
-    """Frase com as tarefas que um bloco do LLM não executa (policy + padrão dos packs)."""
+    """Frase com as tarefas que um bloco do LLM não executa (config explícita)."""
     policy = (config or {}).get("policy") or {}
     allowed = policy.get("llm_allowed_tasks")
     if allowed is not None:
         names = ", ".join(f"`{item}`" for item in allowed) or "(nenhuma)"
         return f"Blocos do LLM só executam `policy.llm_allowed_tasks`: {names}"
-    denied = policy.get("llm_denied_tasks")
-    if denied is None:
-        denied = set(DEFAULT_LLM_DENIED)
-        for name, target in packs.policy_targets():
-            if not packs.is_enabled(config, name):
-                continue
-            denied.update(getattr(target, "DEFAULT_LLM_DENIED", ()) or ())
+    denied = policy.get("llm_denied_tasks") or ()
     names = ", ".join(f"`{task}`" for task in sorted(str(item) for item in denied))
     return (
         f"Blocos do LLM NÃO executam: {names or '(nenhuma)'} — "
@@ -123,24 +105,6 @@ def _catalog(ctx) -> str:
     lines += [
         "",
         "Tarefas de core, aceitas por qualquer comando: `env:check`, `prompt`.",
-    ]
-
-    others = []
-    for capability in packs.CAPABILITIES:
-        if not packs.is_enabled(config, capability.NAME):
-            continue
-        names = ", ".join(f"`{task}`" for task in capability.TASKS)
-        others.append(
-            f"- `--capability {capability.KEY}` ({_short(capability.DESCRIPTION)}): {names}"
-        )
-    if others:
-        lines += [
-            "",
-            "Outras capacidades do `/harness` (mesmo bloco, sem comando separado):",
-        ]
-        lines.extend(others)
-
-    lines += [
         "",
         f"{_denied(config)}.",
         "",

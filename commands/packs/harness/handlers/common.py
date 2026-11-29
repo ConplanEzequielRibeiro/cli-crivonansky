@@ -45,27 +45,10 @@ def run_task(pack, argv):
 # ---------------------------------------------------------------------------
 # Subcomandos tipados
 # ---------------------------------------------------------------------------
-def exec_blocks(pack, args):
-    from commands.complements.harness_core import commands
-
-    return commands.exec_blocks(
-        pack.manifest.NAME,
-        _config(args),
-        file=args.get("file"),
-        stdin=args.get("stdin", False),
-        yes=args.get("yes", False),
-        dry_run=args.get("dry_run", False),
-        no_clipboard=args.get("no_clipboard", False),
-        capability=args.get("capability"),
-    )
-
-
 def list_tasks(pack, args):
     from commands.complements.harness_core import commands
 
-    return commands.list_tasks(
-        pack.manifest.NAME, _config(args), capability=args.get("capability")
-    )
+    return commands.list_tasks(pack.manifest.NAME, _config(args))
 
 
 def list_runs(pack, args):
@@ -83,5 +66,4 @@ def render_prompt(pack, args):
         pack.manifest.NAME,
         _config(args),
         no_clipboard=args.get("no_clipboard", False),
-        capability=args.get("capability"),
     )

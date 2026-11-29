@@ -102,54 +102,6 @@ def _add_tools_info(info: dict, config_path_arg: str | None = None) -> None:
         return
 
     try:
-        from commands.complements.harness_core import packs
-
-        names = [name for name, _target in packs.policy_targets()]
-        info["capabilities"] = ", ".join(names)
-        info["capabilities_enabled"] = ", ".join(
-            f"{name}={'on' if packs.is_enabled(config, name) else 'off'}"
-            for name in names
-        )
-    except Exception:  # noqa: BLE001 - informativo
-        pass
-
-    try:
-        from commands.complements.harness_cli.classify import cli_settings
-
-        cli = cli_settings(config)
-        info["cli_timeout"] = f"{cli['timeout']:g}s (máx. {cli['max_timeout']:g}s)"
-        info["cli_default_intent"] = cli["default_intent"]
-        info["cli_local_commands"] = cli["local_commands"]
-    except Exception:  # noqa: BLE001 - informativo
-        pass
-
-    try:
-        from commands.complements.harness_core import packs
-        from commands.complements.harness_core.policy import (
-            effective_llm_denied,
-            released_llm_tasks,
-        )
-
-        policy = config.get("policy") or {}
-        if policy.get("llm_denied_tasks") is not None:
-            info["llm_denied_source"] = "harness.yaml (substitui os padroes dos packs)"
-            effective = []
-            released = []
-            for name, manifest in packs.policy_targets():
-                if not packs.is_enabled(config, name):
-                    continue
-                denied, _source = effective_llm_denied(policy, manifest)
-                owned = set(getattr(manifest, "TASKS", ()) or ())
-                denied = [task for task in denied if task in owned]
-                effective.append(f"{name}: {', '.join(denied) or '(nenhuma)'}")
-                for task in released_llm_tasks(policy, manifest):
-                    released.append(f"{task} ({name})")
-            info["llm_denied_effective"] = " | ".join(effective)
-            info["llm_denied_released"] = ", ".join(released) or "(nenhuma)"
-    except Exception:  # noqa: BLE001 - informativo
-        pass
-
-    try:
         from types import SimpleNamespace
 
         from commands.complements.harness import graphdb
@@ -164,8 +116,6 @@ def _add_tools_info(info: dict, config_path_arg: str | None = None) -> None:
     for label, keys in (
         ("python", ("python",)),
         ("rg", ("rg",)),
-        ("rag_path", ("rag", "path")),
-        ("rag_python", ("rag", "python")),
     ):
         value = get_tool_path(config, *keys)
         info[label] = value or "(nao configurado)"
@@ -175,8 +125,7 @@ def _add_tools_info(info: dict, config_path_arg: str | None = None) -> None:
             or "\\" in value
             or value.lower().endswith(".exe")
         ):
-            checker = os.path.isdir if label == "rag_path" else os.path.isfile
-            info[f"{label}_exists"] = checker(value)
+            info[f"{label}_exists"] = os.path.isfile(value)
 
     _add_profile_info(info, config)
 
@@ -298,7 +247,6 @@ def install(
     skip_docker: bool = False,
     check_only: bool = False,
     python_exe: str | None = None,
-    with_rag: bool = False,
 ) -> TaskResult:
     script = PLUGIN_ROOT / "install.ps1"
     if not script.is_file():
@@ -313,8 +261,6 @@ def install(
         args.append("-CheckOnly")
     if python_exe:
         args.extend(["-PythonExe", str(python_exe)])
-    if with_rag:
-        args.append("-WithRag")
 
     # O install.ps1 pode demorar (clones + pip); o log fica no workspace e as
     # linhas são publicadas em tempo real (stderr na CLI, RichLog na TUI).
@@ -350,14 +296,6 @@ def install(
         details = getattr(result, "combined", "")
 
     if check_only:
-        if ok:
-            from commands.complements.harness_core import packs
-
-            details = (
-                details
-                + "\ncapacidades: "
-                + ", ".join(name for name, _target in packs.policy_targets())
-            ).strip()
         progress.finish("verificação concluída" if ok else "falha na verificação")
         summary = "dependências OK (check-only)" if ok else "falha na verificação das dependências"
     else:
@@ -376,7 +314,6 @@ def install(
 # start / stop
 # ---------------------------------------------------------------------------
 def start(
-    with_rag: bool = False,
     no_docker: bool = False,
     config_path_arg: str | None = None,
 ) -> TaskResult:
@@ -417,34 +354,7 @@ def start(
         fixture_started = True
         details.append(getattr(started, "combined", ""))
 
-    rag_started = False
-    if with_rag:
-        rag = _run_task(config, "rag:serve", {"action": "start"})
-        details.append(rag.summary)
-        if not rag.success:
-            if fixture_started:
-                summary = "fixture no ar, mas a API do RAG não iniciou"
-            else:
-                summary = "API do RAG não iniciou"
-            return TaskResult(
-                False,
-                summary,
-                details="\n".join(part for part in details if part),
-                exit_code=rag.exit_code,
-                status=rag.status,
-            )
-        rag_started = True
-    elif not no_docker:
-        details.append("RAG opcional não iniciado (use --rag para subir a API)")
-
-    if not fixture_started and not rag_started:
-        summary = "nada a iniciar (--no-docker sem --rag)"
-    elif not fixture_started:
-        summary = "API do RAG no ar (fixture não iniciada)"
-    elif not rag_started:
-        summary = "fixture no ar (RAG não iniciado)"
-    else:
-        summary = "ambiente do harness no ar"
+    summary = "fixture no ar" if fixture_started else "nada a iniciar (--no-docker)"
 
     return TaskResult(
         True,
@@ -459,8 +369,6 @@ def stop(purge: bool = False, config_path_arg: str | None = None) -> TaskResult:
 
     if config:
         _set_db_env(config)
-        rag = _run_task(config, "rag:serve", {"action": "stop"})
-        details.append(rag.summary)
 
     compose = FIXTURE_ROOT / "docker-compose.yml"
     if not compose.is_file():
@@ -495,12 +403,10 @@ def stop(purge: bool = False, config_path_arg: str | None = None) -> TaskResult:
 # ---------------------------------------------------------------------------
 def prepare(
     full: bool = False,
-    with_rag: bool = False,
-    sync: bool = False,
     no_docker: bool = False,
     config_path_arg: str | None = None,
 ) -> TaskResult:
-    started = start(with_rag=with_rag, no_docker=no_docker, config_path_arg=config_path_arg)
+    started = start(no_docker=no_docker, config_path_arg=config_path_arg)
     if not started.success:
         return started
 
@@ -513,10 +419,7 @@ def prepare(
         ("db:snapshot", {}),
         ("code:skeleton", {"full": full}),
         ("db:links", {}),
-        ("docs:import", {}),
     ]
-    if sync or with_rag:
-        tasks.append(("rag:sync", {"full": True} if full else {}))
 
     details = [started.summary]
     progress = Progress("prepare", log_path=str(PLUGIN_ROOT / "workspace" / "prepare.log"))
@@ -541,45 +444,7 @@ def prepare(
     return TaskResult(True, "base de conhecimento preparada", details="\n".join(details))
 
 
-def preprocess(
-    sync: bool = False,
-    full: bool = False,
-    no_codeknow: bool = False,
-    no_wiki: bool = False,
-    config_path_arg: str | None = None,
-) -> TaskResult:
-    """Compatibilidade: ``preprocess`` agora gera o esqueleto do código.
 
-    ``no_codeknow``/``no_wiki`` são aceitos e ignorados (não existe mais grafo
-    ou wiki). ``--sync`` encadeia o ``rag:sync``.
-    """
-    config = ensure_config(config_path_arg)
-    _set_db_env(config)
-
-    result = _run_task(config, "code:skeleton", {"full": full})
-    details = [result.summary]
-    if not result.success:
-        return TaskResult(
-            False,
-            "esqueleto do código falhou",
-            details="\n".join(details),
-            exit_code=result.exit_code,
-            status=result.status,
-        )
-
-    if sync:
-        synced = _run_task(config, "rag:sync", {"full": True} if full else {})
-        details.append(synced.summary)
-        if not synced.success:
-            return TaskResult(
-                False,
-                "esqueleto gerado, mas o rag:sync falhou",
-                details="\n".join(details),
-                exit_code=synced.exit_code,
-                status=synced.status,
-            )
-
-    return TaskResult(True, "esqueleto do código atualizado", details="\n".join(details))
 
 
 def _docker_available() -> bool:

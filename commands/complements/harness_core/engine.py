@@ -153,15 +153,7 @@ class HarnessEngine:
 
         if self.pack and not packs.allows(self.pack, spec.pack):
             owner = packs.pack_label(spec.pack)
-            if spec.pack in packs.BY_NAME:
-                hint = (
-                    f"Use `/harness run {block.task} ...` ou "
-                    f"`--capability {packs.config_key(spec.pack)}`."
-                )
-            else:
-                hint = (
-                    f"Use `/harness run {block.task} ...` (sem `--capability`)."
-                )
+            hint = f"Use `/harness run {block.task} ...`."
             return self._finish(
                 block.id,
                 block.task,
@@ -177,7 +169,7 @@ class HarnessEngine:
         if origin == "llm" and self.pack:
             if llm_pack_denied(
                 self.config.get("policy") or {},
-                packs.policy_target(spec.pack),
+                packs.harness_manifest(),
                 block.task,
             ):
                 return self._finish(

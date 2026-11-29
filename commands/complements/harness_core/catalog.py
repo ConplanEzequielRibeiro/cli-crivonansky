@@ -29,8 +29,8 @@ def load_tasks() -> None:
     _loaded = True
 
 
-def load_pack(name: str) -> None:
-    """Carrega sob demanda os handlers de um pack específico."""
+def load_pack(name: str = "harness") -> None:
+    """Carrega sob demanda os handlers do pack (um único loader)."""
     from .packs import manifests
 
     manifest = manifests().get(name)
@@ -39,14 +39,10 @@ def load_pack(name: str) -> None:
 
 
 def dispatch(name: str, ctx, params: dict | None = None):
-    """Executa uma tarefa resolvendo o pack dono sob demanda (usado pelo watch)."""
+    """Executa uma tarefa carregando o catálogo sob demanda."""
     spec = get_task(name)
     if spec is None:
-        from .packs import owner_of
-
-        owner = owner_of(name)
-        if owner and owner != "core":
-            load_pack(owner)
+        load_tasks()
         spec = get_task(name)
     if spec is None:
         raise KeyError(f"tarefa desconhecida: {name}")

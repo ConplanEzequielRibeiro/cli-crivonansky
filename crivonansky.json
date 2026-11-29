@@ -7,5 +7,24 @@
     "workspaces": {},
     "apps": {},
     "metrics_file": ""
+  },
+  "mcp": {
+    "enabled": true,
+    "allow_write": false,
+    "allow_destructive": false,
+    "timeout": 900,
+    "max_timeout": 1800,
+    "max_chars": 60000,
+    "default_intent": "write",
+    "commands": {},
+    "deny_patterns": [],
+    "allowed_roots": ["."],
+    "redact": {
+      "enabled": true,
+      "patterns": ["cpf", "cnpj", "email", "telefone"],
+      "apply_to": ["mcp"]
+    },
+    "shortcuts": {},
+    "log": ""
   }
 }

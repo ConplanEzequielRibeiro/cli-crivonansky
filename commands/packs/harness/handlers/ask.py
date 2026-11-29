@@ -59,12 +59,6 @@ def ask(config_path, question, context=None, budget=None, no_clipboard=False):
     if "skeleton" in wanted:
         sections.append(("skeleton", "Esqueleto do projeto", skeleton_context(engine)))
 
-    if "rag" in wanted:
-        spec = get_task("rag:search")
-        if spec is not None:
-            result = spec.handler(ctx, {"query": question, "top_k": 5})
-            sections.append(("rag", "Contexto do RAG", result.details or result.summary))
-
     if "code" in wanted:
         symbol = identifier(question)
         spec = get_task("code:search")
@@ -82,9 +76,6 @@ def ask(config_path, question, context=None, budget=None, no_clipboard=False):
 
     if "db" in wanted:
         sections.append(("db", "Contexto do banco", db_context(engine)))
-
-    if "docs" in wanted:
-        sections.append(("docs", "Documentação importada", docs_context(engine)))
 
     prompt, usage = asking.fit_sections(question, sections, budget, chars_per_token)
 
@@ -201,36 +192,6 @@ def skeleton_context(engine, max_chars: int = 20000) -> str:
             text,
             max_chars,
             hint="Use `code:skeleton level=map` ou `level=dir path=<diretório>`.",
-        )
-    return text
-
-
-def docs_context(engine, max_chars: int = 4000) -> str:
-    """Lista os manuais/tickets importados (o texto vem do RAG ou do arquivo)."""
-    import json
-    import os
-
-    from commands.complements.harness_core.formatter import cut_head
-
-    path = os.path.join(engine.workspace, "knowledge", "docs", "manifest.json")
-    if not os.path.isfile(path):
-        return "(documentação não importada; rode `docs:import`)"
-    try:
-        with open(path, "r", encoding="utf-8") as fh:
-            manifest = json.load(fh)
-    except (OSError, ValueError) as exc:  # noqa: BLE001
-        return f"(falha ao ler o manifesto: {exc})"
-
-    items = manifest.get("files") or manifest.get("manuals") or []
-    if isinstance(items, dict):
-        items = list(items)
-    lines = [f"- `{item}`" for item in items[:40]]
-    if not lines:
-        return "(nenhum arquivo no manifesto)"
-    text = "\n".join(lines)
-    if len(text) > max_chars:
-        text, _omitted = cut_head(
-            text, max_chars, hint="Use `rag:search` para localizar um manual."
         )
     return text
 

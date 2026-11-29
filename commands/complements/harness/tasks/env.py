@@ -1,26 +1,16 @@
 """Tarefa env:check."""
 
 import os
-import urllib.request
 
 from commands.complements.harness_core.catalog import register
-from commands.complements.harness_core.config import get_legacy, get_tool, get_tool_path
+from commands.complements.harness_core.config import get_legacy, get_tool_path
 from ..filters import iter_files
 from ..profiles import resolve_profile
 from commands.complements.harness_core.runner import run_process
 from commands.complements.harness_core.task_types import TaskResult, TaskSpec
 from commands.complements.harness_core.util import legacy_repo, looks_like_path
-from .rag import tools_problem
 
 FILE_COUNT_CAP = 20000
-
-
-def _http_ok(url: str, timeout: float = 3) -> tuple[bool, str]:
-    try:
-        with urllib.request.urlopen(url, timeout=timeout) as resp:
-            return resp.status == 200, resp.read().decode("utf-8", "replace")[:300]
-    except Exception as exc:  # noqa: BLE001
-        return False, str(exc)
 
 
 def _line(label: str, ok: bool, detail: str = "") -> str:
@@ -64,38 +54,6 @@ def _check_command(label: str, cmd: list[str], timeout: float = 15) -> tuple[str
     return _line(label, ok, detail), ok
 
 
-def _llm_policy_lines(config: dict) -> list[str]:
-    """Diagnóstico da política do LLM quando o YAML substitui o padrão dos packs."""
-    policy = config.get("policy") or {}
-    if policy.get("llm_denied_tasks") is None:
-        return []
-
-    from commands.complements.harness_core import packs
-    from commands.complements.harness_core.policy import (
-        effective_llm_denied,
-        released_llm_tasks,
-    )
-
-    lines = [
-        "- policy.llm_denied_tasks definido em harness.yaml: "
-        "substitui o padrao de cada pack (inclusive lista vazia)"
-    ]
-    manifests = packs.policy_targets()
-    for name, manifest in manifests:
-        if not packs.is_enabled(config, name):
-            continue
-        denied, source = effective_llm_denied(policy, manifest)
-        owned = set(getattr(manifest, "TASKS", ()) or ())
-        denied = [task for task in denied if task in owned]
-        parts = [f"{name}: {', '.join(denied) or '(nenhuma)'}"]
-        released = released_llm_tasks(policy, manifest)
-        if released:
-            parts.append(f"LIBERADAS: {', '.join(released)}")
-        parts.append(source)
-        lines.append("  - " + " | ".join(parts))
-    return lines
-
-
 def handle(ctx, params):
     lines: list[str] = []
     ok_all = True
@@ -133,11 +91,6 @@ def handle(ctx, params):
         f"- tamanho do workspace: knowledge {_mb(knowledge_size)} | runs {_mb(runs_size)} "
         "(limpe com `clean:artifacts`/`clean:runs`)"
     )
-
-    try:
-        lines.extend(_llm_policy_lines(ctx.config))
-    except Exception as exc:  # noqa: BLE001 - diagnóstico complementar
-        lines.append(f"- AVISO: politica do LLM indisponivel: {exc}")
 
     try:
         from .. import manifest
@@ -216,27 +169,6 @@ def handle(ctx, params):
         else:
             lines.append("- AVISO: legacy.repo_path não configurado")
 
-    rag_path = get_tool_path(ctx.config, "rag", "path")
-    if rag_path:
-        problem = tools_problem(ctx.config)
-        add(
-            _line("rag (tools.rag)", problem is None, problem or "path/python/main.py ok"),
-            problem is None,
-        )
-
-        rag_api = get_tool(ctx.config, "rag", "api")
-        if rag_api:
-            ok, detail = _http_ok(rag_api.rstrip("/") + "/health")
-            if ok:
-                add(_line("rag (api)", True, detail), True)
-            else:
-                # API parada não invalida o ambiente: o RAG é opcional.
-                lines.append(
-                    f"- AVISO: rag (api) - parada; suba com `/harness start --rag`"
-                )
-    else:
-        lines.append("- AVISO: RAG não configurado (opcional; o código usa busca JIT)")
-
     summary = "ambiente OK" if ok_all else "há verificações com falha"
     return TaskResult(
         success=ok_all,
@@ -250,7 +182,7 @@ register(
     TaskSpec(
         name="env:check", pack="core",
         intent="read",
-        description="Verifica o ambiente do harness (git, docker, workspace, perfil e RAG opcional)",
+        description="Verifica o ambiente do mapeamento (git, workspace, perfil e docker opcional)",
         required=[],
         optional=[],
         handler=handle,

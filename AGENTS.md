@@ -28,32 +28,32 @@
 | `/web` | `commands/packs/web/pack.py` | Páginas web em Markdown: `convert --site <url>` e `capture start\|capture\|stop`. Handlers em `handlers/` |
 | `/dev` | `commands/packs/dev/pack.py` | Tasks do runfile (`run`, `watch`, `list`, `init`), `git` e scaffold de packs (`plugin`) |
 | `/llm` | `commands/packs/llm/pack.py` | Envia prompt para o CapoeiraHost (`send --prompt`) |
-| `/harness` | `commands/packs/harness/pack.py` | Pack único. Mapeamento (`code:*`, `db:*`, `docs:*`, `rag:*`, `code:brief`, `knowledge:verify`, `audit:*`, `graph:*`), lifecycle/ask/hooks/atalhos e as capacidades internas de execução, patch, validação, estado, monitores, limpeza e CLI (`--capability`). Biblioteca em `commands/complements/harness{,_core}/` |
+| `/harness` | `commands/packs/harness/pack.py` | Pack único de **mapeamento** (`code:*`, `db:*`, `context:pack`, `knowledge:verify`, `audit:*`, `graph:stats`) + lifecycle (`install`, `prepare`, `config`), `ask`, `hooks` e relatórios. Biblioteca em `commands/complements/harness{,_core}/` |
 
 ## Harness plugin (`/harness`)
 
 The harness keeps a self-contained runtime under `commands/complements/harness/` (its
-own `.venv/`, `vendor/` — optional clone of `local-rag-system` —, `workspace/` with
-`harness.yaml`, `knowledge/`, `runs/`, and `fixture/exemplo-locadora/`). The single
-entry point is `commands/packs/harness/pack.py`; the seven capabilities
-(`harness_exec`, `harness_patch`, ...) are metadata in
-`commands/complements/harness_core/capabilities.py`, not commands.
+own `.venv/`, `workspace/` with `harness.yaml`, `knowledge/`, `runs/`, and
+`fixture/exemplo-locadora/`). The single entry point is
+`commands/packs/harness/pack.py`; it is a **single pack**, with no capabilities.
+
+Escopo: apenas mapeamento de código-fonte e banco de dados. Execução, patch, monitores,
+estado, validação e RAG **não** pertencem a este pack (use `/docker`, `/dev`,
+`/dev git` e o MCP nativo; RAG/`/rag` virá em plano próprio).
 
 Code navigation is **JIT** (`code:search`/`read`/`outline`/`symbol` over a light
-`skeleton/project.json`); source code is not vectorized. The RAG is optional and covers
-only the semantic layer (manuals, tickets, db schema and `db:links` output).
+`skeleton/project.json`); source code is not vectorized.
 
 | File | Responsibility |
 |---|---|
 | `mcp_server.py` (raiz) | Fachada fina do MCP nativo; a implementação vive em `core/mcp/` (`server`, `catalog`, `policy`, `runner`) e expõe todos os comandos por `commands`/`help`/`execute`, com restrições globais na seção `mcp` e escrita bloqueada por padrão |
-| `commands/packs/harness/pack.py` + `handlers/` | Entrada do `/harness`: `HarnessPackManifest`, lifecycle, `ask`, `hooks`, atalhos e subcomandos comuns |
-| `commands/complements/harness_core/capabilities.py` | Metadados das 7 capacidades (`TASKS`, `DEFAULT_LLM_DENIED`, `KEY`), sem handlers |
-| `commands/complements/harness_core/pack_manifest.py` | `HarnessPackManifest`, opções comuns e `capability_subs()` (só constantes, sem PyYAML) |
-| `commands/complements/harness_core/commands.py` | Implementação de `run`/`exec`/`tasks`/`runs`/`prompt`, sem despacho |
+| `commands/packs/harness/pack.py` + `handlers/` | Entrada do `/harness`: `HarnessPackManifest`, lifecycle, `ask`, `hooks` e subcomandos comuns |
+| `commands/complements/harness_core/pack_manifest.py` | `HarnessPackManifest` (TASKS + loader; só constantes, sem PyYAML) |
+| `commands/complements/harness_core/commands.py` | Implementação de `run`/`tasks`/`runs`/`prompt`, sem despacho |
 | `commands/complements/harness_core/cli.py` | Fachada de compatibilidade: `execute()` delega ao `PackCommand` |
-| `commands/complements/harness_core/packs.py` | Descoberta via `core.packs.registry.discover()`, mapa `tarefa -> capacidade` e switches |
+| `commands/complements/harness_core/packs.py` | Descoberta via `core.packs.registry.discover()` e mapa `tarefa -> dono` |
 | `commands/complements/harness/ops.py` | `install`, `start`, `stop`, `prepare`, `config` |
-| `commands/complements/harness/install.ps1` | Installs the plugin: creates the venv, installs `requirements.txt`, installs `requirements-harness.txt` into the CLI interpreter and writes the `harness` section to `crivonansky.local.json`; `-WithRag` also clones/installs the RAG |
+| `commands/complements/harness/install.ps1` | Installs the plugin: creates the venv, installs `requirements.txt`, installs `requirements-harness.txt` into the CLI interpreter and writes the `harness` section to `crivonansky.local.json` |
 | `commands/complements/harness_core/bootstrap.py` | Checks PyYAML/pyperclip/sqlglot in the current interpreter and returns a pip hint; **never** mutates `sys.path` |
 | `commands/complements/harness_core/config.py` | Loads the `harness:` section of `crivonansky.json` (precedence: `--config` → `HARNESS_CONFIG` → `crivonansky.json` → legacy `workspace/harness.yaml`) and resolves relative paths |
 | `commands/complements/harness_core/engine.py`, `contract.py`, `policy.py`, `formatter.py`, `sinks.py`, `runs.py` | Contract execution, policy, result envelope, sinks and run history |
@@ -62,13 +62,9 @@ only the semantic layer (manuals, tickets, db schema and `db:links` output).
 | `commands/complements/harness/filters.py` | Recorte compartilhado de diretórios/arquivos do repositório legado |
 | `commands/complements/harness/profiles.py` | Perfis de stack (`legacy.stack`): extensões, linguagens, imports e dialeto SQL |
 | `commands/complements/harness/astsym.py` | Símbolos (ast-grep + fallback regex/chaves) para o esqueleto e o `db:links` |
-| `commands/complements/harness_core/redact.py` | Sanitização de saída (LGPD/segredos) aplicada a `exec`, `ask` e `context:pack` |
-| `commands/complements/harness_patch/patching.py` | Aplicação de diff preservando encoding/CRLF/BOM (usado por `patch:apply`) |
-| `commands/complements/harness_core/state_contract.py` | Contrato do bloco `crivonansky-state` e prompt de retomada |
-| `commands/complements/harness_watch/watch.py` | Lógica dos monitores de clipboard/downloads (sem loop) |
+| `core/security/redact.py` | Sanitização de saída (LGPD/segredos); `harness_core/redact.py` é só um reexport de compatibilidade |
 | `commands/complements/harness/asking.py` | Montagem do `ask`: mapa e orçamento de tokens |
-| `commands/complements/harness/tasks/` | Catálogo do pack de mapeamento (`code:*`, `db:*`, `rag:*`, `docs:import`, ...) |
-| `commands/complements/harness_*/tasks/` | Handlers de cada pack de capacidade (execução, patch, validação, estado, monitores, limpeza, CLI) |
+| `commands/complements/harness/tasks/` | Catálogo do pack de mapeamento (`code:*`, `db:*`, `context:pack`, `knowledge:verify`, `audit:*`, `graph:stats`, `env:check`, `prompt`) |
 | `commands/complements/harness/manifest.py` | Manifesto de frescor (`knowledge/manifest.json`) e `knowledge:verify` |
 | `commands/complements/harness/graphdb.py` | Store SQLite (`graph.sqlite`), cache incremental e consultas de impacto |
 | `commands/complements/harness/briefing.py` | Montagem do `code:brief` (âncora, impacto, budget, omissões) |
@@ -80,39 +76,28 @@ only the semantic layer (manuals, tickets, db schema and `db:links` output).
 Lifecycle subcommands:
 
 ```text
-/harness install [--force] [--skip-docker] [--check-only] [--with-rag]
-/harness start [--rag] [--no-docker]
+/harness install [--force] [--skip-docker] [--check-only] [--python CAMINHO]
+/harness start [--no-docker]
 /harness stop [--purge]
-/harness prepare [--full] [--sync] [--rag] [--no-docker]
+/harness prepare [--full] [--no-docker]
 /harness config
 ```
 
 Contract subcommands:
 
 ```text
-/harness exec --clip | --file F | --stdin [--yes] [--dry-run]
 /harness run <task> [--chave valor ...] [--yes] [--dry-run]
-/harness ask --question "pergunta" [--context map,db,code,docs,rag,skeleton] [--budget TOKENS]
-/harness state-save | state-load [--last | --name NOME] | state-list
-/harness watch-clip [--stop] | watch-downloads [--path P] [--stop]
-/harness clean-artifacts [--scope ...] | clean-runs [--days N] [--keep N]
+/harness ask --question "pergunta" [--context map,brief,skeleton,db,code] [--budget TOKENS]
 /harness prompt | tasks | runs [--last N] | run env:check
 /harness hooks install|uninstall|status
-/harness exec --capability NOME ... | tasks --capability NOME | prompt --capability NOME
 ```
 
 Notes:
 
-- Só `/harness` é registrado. `--capability NOME` escopa `exec`, `tasks` e `prompt`;
-  `run` aceita qualquer tarefa da família. A capacidade desabilitada
-  (`plugins.<chave>.enabled=false` ou `plugins.harness.capabilities.<chave>.enabled=false`)
-  recusa `run`/`exec`/`tasks`/`prompt` daquela capacidade.
-- `start --no-docker` skips the fixture entirely; with `--rag` it starts only the RAG
-  API, and without it is a no-op that returns `nada a iniciar`.
-- `prepare` runs `db:snapshot` → `code:skeleton` → `db:links` → `docs:import`, plus
-  `rag:sync` only with `--sync`/`--rag`. The skeleton must run before `db:links` so the
-  `symbol` field of the links can be resolved.
-- The RAG is optional (`install --with-rag`); `code:*` tasks never depend on it.
+- Só `/harness` é registrado; não há capacidades nem `--capability`.
+- `start --no-docker` skips the fixture and returns `nada a iniciar`.
+- `prepare` runs `db:snapshot` → `code:skeleton` → `db:links`. The skeleton must run
+  before `db:links` so the `symbol` field of the links can be resolved.
 - `code:skeleton` has levels (`index`/`map`/`dir`/`part`) and writes `MAP.md` +
   `dirs/*.md`; `split_map` (`skeleton.map_split`) writes the complete map as
   `map/part-NNN.md` + an index in `MAP.md` when it exceeds `map_part_chars`.
@@ -126,25 +111,14 @@ Notes:
   without the qualifier. `code:brief` lists one item per file and summarizes the other
   spans in `also` (`also_omitted` for the excess).
 - `prompt` (core) builds its catalog from the live registry on every run: tasks, params,
-  intent, description, disabled packs and the LLM-denied list. No hardcoded task list and
-  no clipboard call in the handler; output uses the normal sinks (`crivonansky-result`
-  block + clipboard, `--no-clipboard` honored).
-- `policy.redact` is on by default (PII, secrets, sensitive `db:query` columns);
-  `policy.llm_denied_tasks` blocks `shell:run`/`py:run`/`docker:exec`/`watch:*` from LLM
-  blocks. `patch:apply` preserves encoding/CRLF/BOM and refuses protected branches.
-- `watch:clip`/`watch:downloads` are long-running loops (TUI worker).
-- `cli:run` (pack `harness_cli`) runs a CLI command line through a fresh `build_executor()`.
-  Commands are classified `read|write|destructive|denied` by `harness_cli/classify.py`
-  (fixed block, then `cli.commands` in `harness.yaml`, then built-ins, then
-  `cli.default_intent`). **Rule: `/harness` and `/harness-*` never run through `cli:run`**
-  (fixed block, not configurable), otherwise it would bypass `policy.llm_denied_tasks`.
-  Unknown commands are `write`; `destructive` also needs `allow_destructive: true`.
-  Private commands are classified only in `harness.yaml`, never in code. A task's
-  `intent_fn` may take `(params, config)`.
-- `policy.llm_denied_tasks`, when present in `harness.yaml` (even empty), replaces each
-  pack's `DEFAULT_LLM_DENIED`; `llm_allowed_tasks` still wins over both.
-- `clean:artifacts`/`clean:runs` remove regenerable artifacts and old runs; they never
-  touch `knowledge/notes` legado, `state/` or `harness.yaml`, and honor `--dry-run`.
+  intent and description. No hardcoded task list and no clipboard call in the handler;
+  output uses the normal sinks (`crivonansky-result` block + clipboard, `--no-clipboard`
+  honored).
+- `policy.redact` is on by default (PII, secrets, sensitive `db:query` columns); the
+  canonical implementation lives in `core/security/redact.py` so the native MCP applies
+  the same policy.
+- Patch application is **not** part of the pack: use `/dev git` (`git apply`). Execution
+  uses `/docker` and `/dev`. Watch/state/validation/clean/RAG are out of scope.
 - `commands/packs/harness/pack.py` e `commands/complements/harness_core/pack_manifest.py`
   must remain importable **without** PyYAML/sqlglot: `discover()` os importa no boot.
   So that `/harness install` works on a bare host venv, keep heavy imports inside methods.
@@ -156,7 +130,7 @@ Notes:
   that shadowed the stdlib `types` whenever the harness folder landed on `sys.path`
   (pip/venv subprocesses, running from the folder) and broke installs; it is now
   `task_types.py`. `tests/harness/test_package_layout.py` guards this.
-- Long tasks (`db:links`, `code:preprocess`, `install`) report progress through
+- Long tasks (`db:links`, `install`) report progress through
   `harness/progress.py` (sink for the TUI, `stderr` on the CLI, `<run_dir>/progress.log`);
   `HARNESS_PROGRESS=off|log|stderr|auto` controls the channel. The TUI runs commands in a
   worker so it stays responsive.

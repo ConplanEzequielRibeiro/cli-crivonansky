@@ -9,18 +9,15 @@ from commands.complements.harness_core.task_types import TaskContext
 from commands.complements.harness.tasks import prompt
 
 
-def _config(tmp_path, sinks=("stdout",), plugins=None):
+def _config(tmp_path, sinks=("stdout",)):
     repo = tmp_path / "repo"
     repo.mkdir(exist_ok=True)
-    config = {
+    return {
         "workspace": str(tmp_path / "ws"),
         "legacy": {"repo_path": str(repo)},
         "output": {"default_sinks": list(sinks)},
         "policy": {},
     }
-    if plugins:
-        config["plugins"] = plugins
-    return config
 
 
 def _ctx(config=None):
@@ -41,22 +38,43 @@ def test_prompt_lists_every_current_task():
 
     text = prompt.handle(_ctx(), {}).details
 
-    # Tarefas que entraram depois do prompt antigo (lista fixa) precisam aparecer.
     for name in (
         "code:brief",
+        "code:skeleton",
+        "code:search",
+        "db:snapshot",
+        "db:links",
         "knowledge:verify",
         "audit:removal",
         "audit:verify",
         "graph:stats",
-        "graph:export",
-        "db:snapshot",
-        "clean:artifacts",
-        "state:save",
-        "patch:apply",
-        "code:skeleton",
+        "context:pack",
+        "env:check",
+        "prompt",
     ):
         assert f"`{name}`" in text
     assert "## Catálogo" in text
+
+
+def test_prompt_does_not_list_removed_tasks():
+    load_tasks()
+
+    text = prompt.handle(_ctx(), {}).details
+
+    for name in (
+        "graph:export",
+        "file:read",
+        "docs:import",
+        "rag:search",
+        "patch:apply",
+        "watch:clip",
+        "shell:run",
+        "cli:run",
+        "state:save",
+        "clean:runs",
+        "test:run",
+    ):
+        assert f"`{name}`" not in text
 
 
 def test_prompt_follows_the_registry_instead_of_a_hardcoded_list(monkeypatch):
@@ -79,28 +97,6 @@ def test_prompt_exposes_params_and_intent():
 
     assert "`code:read` (read) (file, start?, end?, max_lines?)" in text
     assert "`db:query` (read) (sql, limit?)" in text
-
-
-def test_prompt_skips_disabled_packs():
-    config = {"policy": {}, "plugins": {"exec": {"enabled": False}}}
-
-    text = prompt.handle(_ctx(config), {}).details
-
-    catalog = text.split("Blocos do LLM", 1)[0]
-
-    assert "/harness" in text
-    assert "--capability exec" not in text
-    assert "--capability patch" in text
-    assert "shell:run" not in catalog
-    assert "patch:apply" in catalog
-
-
-def test_prompt_lists_tasks_denied_to_llm_blocks():
-    text = prompt.handle(_ctx(), {}).details
-
-    assert "Blocos do LLM NÃO executam:" in text
-    for name in ("shell:run", "patch:apply", "git:run", "watch:clip"):
-        assert f"`{name}`" in text
 
 
 def test_prompt_output_is_a_result_block_copied_to_the_clipboard(tmp_path, monkeypatch):

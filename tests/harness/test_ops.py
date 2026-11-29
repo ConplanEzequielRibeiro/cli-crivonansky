@@ -87,6 +87,7 @@ def test_install_calls_plugin_installer(tmp_path, monkeypatch):
     assert result.success is True
     assert calls["cmd"][:2] == ["powershell", "-NoProfile"]
     assert "-ForceConfig" in calls["cmd"]
+    assert "-WithRag" not in calls["cmd"]
     assert written["force"] is True
 
 
@@ -123,31 +124,6 @@ def test_install_reports_missing_installer(tmp_path, monkeypatch):
     assert "instalador não encontrado" in result.summary
 
 
-def test_install_forwards_with_rag(tmp_path, monkeypatch):
-    plugin = tmp_path / "harness"
-    plugin.mkdir()
-    (plugin / "install.ps1").write_text("# fake\n", encoding="utf-8")
-
-    calls = {}
-
-    def fake_run(cmd, cwd=None, timeout=60, shell=False, env=None, stream=None):
-        calls["cmd"] = cmd
-        return ProcessResult(0, "ok", "")
-
-    monkeypatch.setattr(ops, "PLUGIN_ROOT", plugin)
-    monkeypatch.setattr(ops, "run_process", fake_run)
-    monkeypatch.setattr(
-        ops,
-        "write_default_config",
-        lambda root, force=False: Path(root) / "workspace" / "harness.yaml",
-    )
-
-    result = ops.install(with_rag=True)
-
-    assert result.success is True
-    assert "-WithRag" in calls["cmd"]
-
-
 def test_prepare_indexes_skeleton_before_links(monkeypatch):
     tasks = []
 
@@ -164,25 +140,7 @@ def test_prepare_indexes_skeleton_before_links(monkeypatch):
     result = ops.prepare()
 
     assert result.success is True
-    assert tasks == ["db:snapshot", "code:skeleton", "db:links", "docs:import"]
-
-
-def test_prepare_runs_rag_sync_only_when_asked(monkeypatch):
-    tasks = []
-
-    monkeypatch.setattr(ops, "start", lambda **kwargs: TaskResult(True, "start ok"))
-    monkeypatch.setattr(ops, "ensure_config", lambda *args, **kwargs: "cfg")
-    monkeypatch.setattr(ops, "_set_db_env", lambda *args, **kwargs: None)
-
-    def fake_task(config, task, params=None):
-        tasks.append(task)
-        return TaskResult(True, f"{task} ok")
-
-    monkeypatch.setattr(ops, "_run_task", fake_task)
-
-    ops.prepare(sync=True)
-
-    assert tasks == ["db:snapshot", "code:skeleton", "db:links", "docs:import", "rag:sync"]
+    assert tasks == ["db:snapshot", "code:skeleton", "db:links"]
 
 
 def test_config_info_includes_profile_and_skeleton(tmp_path, monkeypatch):
@@ -198,9 +156,7 @@ def test_config_info_includes_profile_and_skeleton(tmp_path, monkeypatch):
         "  stack: java-oracle\n"
         f"  repo_path: {(tmp_path / 'repo').as_posix()}\n"
         "tools:\n"
-        "  python: python\n"
-        "policy:\n"
-        "  llm_denied_tasks: [shell:run]\n",
+        "  python: python\n",
         encoding="utf-8",
     )
     skeleton = workspace / "knowledge" / "skeleton"
@@ -220,13 +176,11 @@ def test_config_info_includes_profile_and_skeleton(tmp_path, monkeypatch):
     assert ".java" in info["extensions"]
     assert info["skeleton"] == "3 arquivo(s), 7 símbolo(s)"
     assert info["skeleton_stack"] == "java-oracle"
-    assert "substitui" in info["llm_denied_source"]
-    assert "git:run (harness_exec)" in info["llm_denied_released"]
-    assert "watch:clip (harness_watch)" in info["llm_denied_released"]
+    assert "capabilities" not in info
 
 
-def _stub_start(monkeypatch, rag_result=None):
-    calls = {"docker": 0, "powershell": 0, "tasks": []}
+def _stub_start(monkeypatch):
+    calls = {"docker": 0, "powershell": 0}
 
     monkeypatch.setattr(ops, "ensure_config", lambda *args, **kwargs: "cfg")
     monkeypatch.setattr(ops, "_set_db_env", lambda *args, **kwargs: None)
@@ -239,29 +193,12 @@ def _stub_start(monkeypatch, rag_result=None):
         calls["powershell"] += 1
         return ProcessResult(0, "fixture ok", "")
 
-    def fake_task(config, task, params=None):
-        calls["tasks"].append((task, params))
-        return rag_result or TaskResult(True, "rag ok")
-
     monkeypatch.setattr(ops, "_docker_available", fake_docker)
     monkeypatch.setattr(ops, "_powershell", fake_powershell)
-    monkeypatch.setattr(ops, "_run_task", fake_task)
     return calls
 
 
 def test_start_no_docker_skips_fixture(monkeypatch):
-    calls = _stub_start(monkeypatch)
-
-    result = ops.start(no_docker=True, with_rag=True)
-
-    assert result.success is True
-    assert calls["docker"] == 0
-    assert calls["powershell"] == 0
-    assert calls["tasks"] == [("rag:serve", {"action": "start"})]
-    assert "fixture não iniciada" in result.summary
-
-
-def test_start_no_docker_without_rag_is_noop(monkeypatch):
     calls = _stub_start(monkeypatch)
 
     result = ops.start(no_docker=True)
@@ -269,37 +206,15 @@ def test_start_no_docker_without_rag_is_noop(monkeypatch):
     assert result.success is True
     assert calls["docker"] == 0
     assert calls["powershell"] == 0
-    assert calls["tasks"] == []
     assert "nada a iniciar" in result.summary
 
 
-def test_start_no_docker_reports_rag_failure(monkeypatch):
-    _stub_start(monkeypatch, rag_result=TaskResult(False, "rag falhou", exit_code=1))
-
-    result = ops.start(no_docker=True, with_rag=True)
-
-    assert result.success is False
-    assert result.summary == "API do RAG não iniciou"
-
-
 def test_start_without_no_docker_starts_fixture(monkeypatch):
-    calls = _stub_start(monkeypatch)
-
-    result = ops.start(with_rag=True)
-
-    assert result.success is True
-    assert calls["docker"] == 1
-    assert calls["powershell"] == 1
-    assert calls["tasks"] == [("rag:serve", {"action": "start"})]
-    assert result.summary == "ambiente do harness no ar"
-
-
-def test_start_does_not_touch_rag_by_default(monkeypatch):
     calls = _stub_start(monkeypatch)
 
     result = ops.start()
 
     assert result.success is True
     assert calls["docker"] == 1
-    assert calls["tasks"] == []
-    assert result.summary == "fixture no ar (RAG não iniciado)"
+    assert calls["powershell"] == 1
+    assert result.summary == "fixture no ar"

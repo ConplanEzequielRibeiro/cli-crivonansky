@@ -100,7 +100,7 @@ Opções: `--host` (default `127.0.0.1`), `--port` (default `8000`), `--reload` 
 | `/web` | Páginas web em Markdown: `convert --site <url>` e `capture` (`start`, `capture`, `stop`) |
 | `/dev` | Tasks do runfile (`run`, `watch`, `list`, `init`), `git` e scaffold de packs (`plugin`) |
 | `/llm` | Envia um prompt para um LLM via API do [CapoeiraHost](https://github.com/ezequielrribeiro/capoeira-host) (`send --prompt`) |
-| `/harness` | Harness de desenvolvimento assistido. Mapeamento (`code:*`, `db:*`, `docs:*`, `rag:*`, `audit:*`, `graph:*`), ciclo de vida (`install`, `start`, `prepare`), contexto (`ask`, `run`, `exec`) e as capacidades internas (`--capability`): execução, patch, validação, estado, monitores, limpeza e CLI |
+| `/harness` | Pack de **mapeamento** de código-fonte e banco (`code:*`, `db:*`, `context:pack`, `knowledge:verify`, `audit:*`, `graph:stats`), ciclo de vida (`install`, `prepare`, `config`), `ask`, `hooks` e relatórios (`run`, `tasks`, `runs`, `prompt`) |
 
 ### Packs de domínio
 
@@ -163,41 +163,31 @@ removidos; use a forma `/docker ...`.
 
 ### Harness (`/harness`)
 
-O `/harness` é o pack do harness de desenvolvimento assistido. A biblioteca e o runtime
-ficam em `commands/complements/harness{,_core}/` (venv, dependências, fixture, workspace e
-`harness.yaml` próprios); a porta de entrada é `commands/packs/harness/`. As sete
-capacidades (execução, patch, validação, estado, monitores, limpeza e CLI) são metadados
-internos escopados por `--capability`, não comandos separados.
+O `/harness` é o pack de **mapeamento** de código-fonte e banco de dados. A biblioteca e
+o runtime ficam em `commands/complements/harness{,_core}/` (venv, dependências, fixture,
+workspace e `harness.yaml` próprios); a porta de entrada é `commands/packs/harness/`.
+Execução, patch, monitores, estado, validação e RAG **não** fazem parte do pack: use
+`/docker`, `/dev`, `/dev git` e o MCP nativo. O RAG ganhará um plugin `/rag` próprio.
 
 Quando chamado com argumentos, executa o subcomando e sai com exit code (sem abrir a
 TUI). Sem argumentos, abre a TUI normalmente.
 
 | Subcomando | Uso | O que faz |
 |---|---|---|
-| `install` | `install [--force] [--skip-docker] [--check-only] [--python CAMINHO] [--with-rag]` | Valida pré-requisitos, clona `vendor/`, cria os venvs e grava a seção `harness` em `crivonansky.local.json` |
-| `start` | `start [--rag] [--no-docker]` | Sobe a fixture MySQL/PHP e, com `--rag`, a API do RAG |
-| `stop` | `stop [--purge]` | Para a fixture e o RAG (`--purge` remove o volume) |
-| `prepare` | `prepare [--full] [--sync] [--rag] [--no-docker]` | Executa `db:snapshot` → `code:skeleton` → `db:links` → `docs:import` |
-| `config` | `config` | Mostra plugin, config, workspace, vendor, fixture, venv e perfil de stack |
-| `exec` | `exec --clip \| --file F \| --stdin [--capability NOME] [--yes] [--dry-run]` | Executa blocos `crivonansky` |
+| `install` | `install [--force] [--skip-docker] [--check-only] [--python CAMINHO]` | Valida pré-requisitos, cria o venv e grava a seção `harness` em `crivonansky.local.json` |
+| `start` | `start [--no-docker]` | Sobe a fixture MySQL/PHP do exemplo versionado |
+| `stop` | `stop [--purge]` | Para a fixture (`--purge` remove o volume) |
+| `prepare` | `prepare [--full] [--no-docker]` | Executa `db:snapshot` → `code:skeleton` → `db:links` |
+| `config` | `config` | Mostra plugin, config, workspace, fixture, venv e perfil de stack |
 | `run` | `run <task> [--chave valor ...] [--yes] [--dry-run]` | Executa uma tarefa do catálogo |
-| `ask` | `ask --question "pergunta" [--context map,db,code,docs,rag,skeleton] [--budget TOKENS]` | Monta prompt com contexto e copia para o clipboard |
-| `prompt` | `prompt [--capability NOME] [--no-clipboard]` | Copia o prompt de instrução do LLM |
-| `tasks` | `tasks [--capability NOME]` | Lista o catálogo de tarefas |
+| `ask` | `ask --question "pergunta" [--context map,brief,skeleton,db,code] [--budget TOKENS]` | Monta prompt com contexto e copia para o clipboard |
+| `prompt` | `prompt [--no-clipboard]` | Copia o prompt de instrução do LLM |
+| `tasks` | `tasks` | Lista o catálogo de tarefas |
 | `runs` | `runs [--last N]` | Lista o histórico de execuções |
 | `hooks` | `hooks install\|uninstall\|status` | Gerencia hooks `post-commit`/`post-merge` |
-| atalhos | `state-save\|state-load\|state-list`, `patch-apply`, `watch-clip\|watch-downloads`, `clean-artifacts\|clean-runs`, `cli-list` | Atalhos para `state:*`, `patch:apply`, `watch:*`, `clean:*` e `cli:list` |
 
-Todos aceitam `--config CAMINHO`. O diagnóstico é `run env:check`. `--capability`
-(`exec`, `patch`, `validate`, `state`, `watch`, `clean`, `cli`) escopa `exec`, `tasks` e
-`prompt`; `run` aceita qualquer tarefa da família.
-
-Opções globais e ambiente:
-
-- `--config CAMINHO` ou `HARNESS_CONFIG` escolhem outro arquivo (JSON com seção `harness`
-  ou `harness.yaml` legado);
-- `HARNESS_DB_USER` / `HARNESS_DB_PASSWORD` alimentam as tarefas `db:*`
-  (o `start` define `rotacar_read`/`readpass` por padrão).
+Todos aceitam `--config CAMINHO` (JSON com seção `harness` ou `harness.yaml` legado).
+`HARNESS_DB_USER` / `HARNESS_DB_PASSWORD` alimentam as tarefas `db:*`.
 
 Exemplos:
 
@@ -205,42 +195,23 @@ Exemplos:
 # ciclo completo
 python crivonansky.py harness install
 python crivonansky.py harness start
-python crivonansky.py harness start --no-docker   # só o RAG, sem fixture
+python crivonansky.py harness start --no-docker
 python crivonansky.py harness prepare
 python crivonansky.py harness stop --purge
 
-# uso do contrato
+# uso do catálogo
 python crivonansky.py harness run db:schema --table tb_veiculos
-python crivonansky.py harness exec --clip
-python crivonansky.py harness ask --question "como funciona o aluguel?" --context rag,code
+python crivonansky.py harness ask --question "como funciona o aluguel?" --context map,code
 
 # diagnóstico
 python crivonansky.py harness config
 python crivonansky.py harness run env:check
 ```
 
-Tarefas de leitura rodam direto; tarefas de escrita pedem confirmação `y/N`. O `--yes`
-não vale para blocos vindos de resposta do LLM. Toda execução grava
-`commands/complements/harness/workspace/runs/<id>/` e gera um bloco
-`crivonansky-result`. A referência completa (flags, status e artefatos) e o passo a passo
-para apontar o harness para um projeto real estão em
-`commands/complements/harness/README.md`.
-
-### Comandos da CLI pelo harness (`/harness cli-list`)
-
-A capacidade `cli` executa qualquer comando da CLI a partir de um bloco `crivonansky`, com
-o mesmo pipeline das tarefas (política, confirmação `y/N`, redact, truncamento e
-`crivonansky-result`):
-
-```text
-/harness cli-list                                   # comandos e classificação de cada um
-/harness run cli:run --command "/docker env list"
-```
-
-Cada comando é `read`, `write`, `destructive` ou `denied`; comandos destrutivos exigem
-`allow_destructive: true` no bloco, e `/harness*` nunca roda por aqui. A classificação
-local fica em `cli.commands` na seção `harness` da config. Detalhes em
-`commands/complements/harness/README.md`.
+Tarefas de leitura rodam direto; tarefas de escrita pedem confirmação `y/N`. Toda
+execução grava `commands/complements/harness/workspace/runs/<id>/` e gera um bloco
+`crivonansky-result`. A referência completa e o passo a passo para apontar o pack para um
+projeto real estão em `commands/complements/harness/README.md`.
 
 ### Comandos utilitários
 
@@ -300,7 +271,7 @@ crivonansky/
 ├── commands/              # Comandos
 │   ├── help.py
 │   └── packs/             # Um comando por domínio
-│       ├── harness/       # /harness (mapeamento + capacidades + atalhos)
+│       ├── harness/       # /harness (mapeamento de código e banco)
 │       ├── desktop/       # /desktop apps|task|metrics
 │       ├── docker/        # /docker env|exec|shell|logs
 │       ├── db/            # /db tools
@@ -312,7 +283,7 @@ crivonansky/
 │   ├── db_tools_plugin/
 │   ├── load_app_plugin/
 │   ├── work_analysis.py
-│   └── harness/           # Plugin autocontido (install, vendor, fixture, workspace)
+│   └── harness/           # Plugin autocontido (install, fixture, workspace)
 ├── tui_app.py             # Interface TUI (Textual)
 ├── tui_log.py             # Widget de output (wrap, reflow, busca, export)
 ├── tui_logo.py            # Arte em caracteres do banner inicial

@@ -14,11 +14,11 @@ def _ctx(tmp_path):
     )
 
 
-def test_dispatch_resolves_owner_pack(tmp_path):
-    result = catalog.dispatch("state:list", _ctx(tmp_path), {})
+def test_dispatch_loads_catalog_on_demand(tmp_path):
+    result = catalog.dispatch("prompt", _ctx(tmp_path), {})
 
     assert result.success
-    assert "nenhum estado" in result.summary
+    assert "catálogo" in result.summary.lower()
 
 
 def test_dispatch_rejects_unknown_task(tmp_path):

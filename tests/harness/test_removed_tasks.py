@@ -17,13 +17,14 @@ def test_removed_tasks_are_not_registered():
         assert get_task(name) is None, name
 
 
-def test_example_config_has_no_notes_or_kb():
+def test_example_config_has_only_mapping_keys():
     text = EXAMPLE.read_text(encoding="utf-8")
 
     assert "notes_path" not in text
     assert "kb:" not in text
     assert 'ask_context: "map,db"' in text
-    assert "state:" in text
+    for removed in ("state:", "watch:", "cli:", "patch:", "pipelines:", "rag:"):
+        assert removed not in text
 
 
 def test_search_scope_notes_is_rejected(tmp_path, monkeypatch):

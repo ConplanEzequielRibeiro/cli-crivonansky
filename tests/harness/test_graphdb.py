@@ -139,9 +139,3 @@ def test_force_and_graph_tasks(tmp_path):
     stats = graph_task.handle_stats(ctx, {"json": True})
     assert stats.success
     assert "files" in stats.details
-
-    out = tmp_path / "graph.jsonl"
-    export = graph_task.handle_export(ctx, {"format": "jsonl", "out": str(out)})
-    assert export.success
-    assert out.is_file()
-    assert out.read_text(encoding="utf-8").strip()

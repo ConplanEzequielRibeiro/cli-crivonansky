@@ -1,4 +1,4 @@
-"""Fluxo completo (T25): ask → bloco simulado → exec → state save → state load."""
+"""Fluxo completo (T25): skeleton → ask → bloco de leitura pelo engine."""
 
 import yaml
 
@@ -6,14 +6,6 @@ from commands.complements.harness_core.catalog import load_tasks
 from commands.complements.harness_core.engine import HarnessEngine
 from commands.complements.harness_core.packs import manifests
 from core.packs.dispatch import PackCommand
-
-STATE_BLOCK = """```crivonansky-state
-tarefa: ajuste-veiculo
-decisoes: [manter mysql_*]
-arquivos: [cadastro/veiculo.php]
-pendencias: [validar placa]
-proximo_passo: propor o patch de salvar_veiculo
-```"""
 
 
 def _setup(tmp_path):
@@ -35,7 +27,7 @@ def _setup(tmp_path):
     return str(path), ws
 
 
-def test_full_flow(tmp_path, capsys, monkeypatch):
+def test_full_flow(tmp_path, capsys):
     config_path, ws = _setup(tmp_path)
     cmd = PackCommand(manifests()["harness"])
 
@@ -66,15 +58,3 @@ def test_full_flow(tmp_path, capsys, monkeypatch):
     )
     assert error is None and results[0]["status"] == "success"
     assert "Ação" in results[0]["text"]
-
-    # 3. state save pelo atalho (confirmação y), depois state load (D3: comando próprio)
-    state_cmd = PackCommand(manifests()["harness"])
-    monkeypatch.setattr("builtins.input", lambda *_: "y")
-    ok, _ = state_cmd.execute(["state-save", "--content", STATE_BLOCK, "--config", config_path])
-    assert ok
-    capsys.readouterr()
-    ok, _ = state_cmd.execute(["state-load", "--last", "--config", config_path])
-    out = capsys.readouterr().out
-    assert ok
-    assert "propor o patch de salvar_veiculo" in out and "validar placa" in out
-    assert "# Mapa do código" in out

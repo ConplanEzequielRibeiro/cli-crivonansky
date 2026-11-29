@@ -79,7 +79,7 @@ tarefa e integração semântica). Isso contamina:
 Subcomandos: `run`, `tasks`, `prompt`, `ask` (contextos `map,brief,skeleton,db,code`),
 `install`, `prepare`, `config`, `hooks` e, se aprovado, `clean-map`.
 
-Total proposto: **18 tarefas** (hoje 41).
+Total: **17 tarefas** (eram 41).
 
 ### 3.2 Sai (com destino)
 
@@ -314,22 +314,22 @@ Regras de compatibilidade (sem alias de comando, conforme `AGENTS.md`):
 - Critério: nenhuma alteração de código.
 
 ### M1 — MCP nativo
-- [ ] `core/mcp/{server,catalog,policy,runner}.py`; `mcp_server.py` como shim.
-- [ ] Promover `harness_cli/classify.py` para `core/mcp/policy.py` (tabela global).
-- [ ] Seção `mcp` no `crivonansky.json` + `crivonansky.local.json`.
-- [ ] Tools genéricas (`commands`, `help`, `execute`, opcional `resources`).
-- [ ] Atualizar `tests/test_mcp_server.py`, `README.md`, `AGENTS.md`.
+- [x] `core/mcp/{server,catalog,policy,runner}.py`; `mcp_server.py` como shim.
+- [x] Promover `harness_cli/classify.py` para `core/mcp/policy.py` (tabela global).
+- [x] Seção `mcp` no `crivonansky.json` + `crivonansky.local.json`.
+- [x] Tools genéricas (`commands`, `help`, `execute`, opcional `resources`).
+- [x] Atualizar `tests/test_mcp_server.py`, `README.md`, `AGENTS.md`.
 - Critério: servidor lista e executa todos os packs; escrita bloqueada por padrão;
   nenhum import de harness no boot.
 
 ### M2 — Poda de escopo no pack
-- [ ] Remover `patch-apply`/`patch:apply`, `watch-*`, `exec` e suas capacidades.
-- [ ] Remover `shell:run`, `py:run`, `docker:exec`, `logs:tail`, `git:run`,
+- [x] Remover `patch-apply`/`patch:apply`, `watch-*`, `exec` e suas capacidades.
+- [x] Remover `shell:run`, `py:run`, `docker:exec`, `logs:tail`, `git:run`,
       `cli:run`, `cli:list`, `test:run`, `verify`, `lint`, `state:*`, `clean:*`.
-- [ ] Remover RAG (`rag:*`, `docs:import`), contextos `rag`/`docs` do `ask` e
+- [x] Remover RAG (`rag:*`, `docs:import`), contextos `rag`/`docs` do `ask` e
       `vendor/` do instalador.
-- [ ] Ajustar `pack.py`, catálogo, `prompting.py`, `packs.py`, `config` e testes.
-- Critério: `/harness tasks` = 18; nenhuma tarefa fora do escopo; baseline de testes
+- [x] Ajustar `pack.py`, catálogo, `prompting.py`, `packs.py`, `config` e testes.
+- Critério: `/harness tasks` = 17; nenhuma tarefa fora do escopo; baseline de testes
   verde com os testes removidos.
 
 ### M3 — Enxugamento interno

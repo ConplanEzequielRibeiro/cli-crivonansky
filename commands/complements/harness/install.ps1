@@ -8,12 +8,8 @@
   grava a secao harness em crivonansky.local.json a partir de
   harness.example.yaml.
 
-  Com -WithRag, tambem clona/atualiza o local-rag-system em <plugin>\vendor e
-  cria o venv dele (camada semantica opcional: manuais, tickets, schema).
-
   Tudo fica dentro do plugin:
     .venv\      dependencias Python do plugin
-    vendor\     local-rag-system (gitignored, so com -WithRag)
     workspace\  knowledge\, runs\ e logs (gitignored)
     fixture\    exemplo-locadora (versionada)
 
@@ -21,7 +17,7 @@
   venv pela metade, arquivo travado pelo antivírus), rode de novo — o estado
   parcial é detectado e refeito.
 
-  O Python do core é 3.10+; o RAG (opcional) exige 3.13+.
+  O Python do core é 3.10+.
 
 .PARAMETER CheckOnly
   Apenas verifica as dependências e o estado dos diretórios, sem instalar.
@@ -36,13 +32,9 @@
   Caminho explícito do python.exe (3.10+). Também aceito via HARNESS_PYTHON.
   Use quando a detecção automática não encontrar o interpretador.
 
-.PARAMETER WithRag
-  Instala tambem o local-rag-system e o venv dele (camada semantica opcional).
-
 .EXAMPLE
   powershell -NoProfile -ExecutionPolicy Bypass -File install.ps1
   powershell -NoProfile -ExecutionPolicy Bypass -File install.ps1 -CheckOnly
-  powershell -NoProfile -ExecutionPolicy Bypass -File install.ps1 -WithRag
   powershell -NoProfile -ExecutionPolicy Bypass -File install.ps1 -PythonExe C:\Python313\python.exe
 #>
 [CmdletBinding()]
@@ -50,7 +42,6 @@ param(
     [switch]$CheckOnly,
     [switch]$SkipDocker,
     [switch]$ForceConfig,
-    [switch]$WithRag,
     [string]$PythonExe = "",
     [string]$HostPython = ""
 )
@@ -60,7 +51,6 @@ $ErrorActionPreference = "Stop"
 $script:StartedAt = Get-Date
 
 $pluginRoot = Split-Path -Parent $MyInvocation.MyCommand.Path
-$vendorRoot = Join-Path $pluginRoot "vendor"
 $workspaceRoot = Join-Path $pluginRoot "workspace"
 $fixtureRoot = Join-Path $pluginRoot "fixture\exemplo-locadora"
 $requirements = Join-Path $pluginRoot "requirements.txt"
@@ -68,18 +58,10 @@ $repoRoot = [System.IO.Path]::GetFullPath((Join-Path $pluginRoot "..\..\.."))
 $hostRequirements = Join-Path $repoRoot "requirements-harness.txt"
 $writeConfig = Join-Path $pluginRoot "scripts\write_config.py"
 
-# Versao minima do core (sem o RAG).
+# Versao minima do core.
 $minimumPython = [version]"3.10"
-# O RAG (opcional, -WithRag) exige 3.13+.
-$ragMinimumPython = [version]"3.13"
-# Ultima versao em que todas as dependencias do RAG tem wheel binaria no PyPI.
+# Ultima versao em que todas as dependencias tem wheel binaria no PyPI.
 $lastWheelPython = [version]"3.14"
-
-# Dependencias externas clonadas dentro do plugin (RAG so com -WithRag).
-$projects = @()
-if ($WithRag) {
-    $projects += @{ Name = "local-rag-system"; Remote = "https://github.com/ezequielrribeiro/local-rag-system.git" }
-}
 
 # ---------------------------------------------------------------------------
 # Helpers de saída
@@ -407,51 +389,13 @@ function Find-Python {
 
     if ([version]$newest.Version -gt $lastWheelPython) {
         Write-Warn "Sem compilador C++ e sem Python ${lastWheelPython}: usando $($newest.Version)."
-        Write-Warn "A instalacao do RAG pode falhar ao compilar zstandard; instale Build Tools C++."
     }
     return $newest
 }
 
 # ---------------------------------------------------------------------------
-# Git / venv / pip
+# venv / pip
 # ---------------------------------------------------------------------------
-function Test-GitRepo([string]$dir) {
-    if (-not (Test-Path (Join-Path $dir ".git"))) { return $false }
-    $result = Invoke-Native @("git", "-C", $dir, "rev-parse", "--verify", "HEAD")
-    return $result.ExitCode -eq 0
-}
-
-function Sync-Repo([string]$name, [string]$remote) {
-    $dir = Join-Path $vendorRoot $name
-
-    if (Test-GitRepo $dir) {
-        Write-Host "    atualizando vendor\$name ..."
-        $pull = Invoke-Native @("git", "-C", $dir, "pull", "--ff-only")
-        if ($pull.ExitCode -ne 0) {
-            Write-Warn "falha no pull de vendor\$name (mantendo a copia local)"
-        }
-        else {
-            Write-Ok "vendor\$name atualizado"
-        }
-        return
-    }
-
-    if (Test-Path -LiteralPath $dir) {
-        Write-Warn "vendor\$name incompleto (clone interrompido); refazendo"
-        Remove-PathWithRetry $dir
-    }
-
-    Write-Host "    clonando vendor\$name ..."
-    Invoke-WithRetry -Description "clonar vendor\$name" -Attempts 3 -Action {
-        if (Test-Path -LiteralPath $dir) { Remove-PathWithRetry $dir }
-        $clone = Invoke-Native @("git", "clone", "--depth", "1", $remote, $dir)
-        if ($clone.ExitCode -ne 0) {
-            $tail = ($clone.Output -split "`n" | Select-Object -Last 3) -join " "
-            throw "git clone: $tail"
-        }
-    }
-    Write-Ok "vendor\$name clonado"
-}
 
 function Get-VenvVersion([string]$venv) {
     # Le a versao major.minor do pyvenv.cfg (ex.: "3.13").
@@ -597,7 +541,6 @@ else {
     Write-Ok "$pyVer ($($script:Python.Path)) - origem: $($script:Python.Source)"
     if ([version]$script:Python.Version -gt $lastWheelPython) {
         Write-Warn "Python $($script:Python.Version) e mais novo que $lastWheelPython."
-        Write-Warn "O RAG (opcional) pode precisar de Build Tools C++ para compilar zstandard."
     }
 }
 
@@ -611,7 +554,6 @@ if (-not (Test-Path $fixtureRoot)) { $missing += "fixture em $fixtureRoot" }
 
 Write-Host ""
 Write-Host "    plugin:    $pluginRoot"
-Write-Host "    vendor:    $vendorRoot"
 Write-Host "    workspace: $workspaceRoot"
 Write-Host "    fixture:   $fixtureRoot"
 
@@ -624,7 +566,7 @@ if ($missing.Count -gt 0) {
     if ($missing -contains "Git") { Write-Host "  Git: https://git-scm.com/download/win" }
     if ($missing -contains "Docker Desktop") { Write-Host "  Docker: https://www.docker.com/products/docker-desktop/" }
     if ($missing -match "Python") {
-        Write-Host "  Python 3.10+ (3.13+ para o RAG): https://www.python.org/downloads/"
+        Write-Host "  Python 3.10+: https://www.python.org/downloads/"
         Write-Host "  Se o Python ja esta instalado, informe o caminho: -PythonExe C:\caminho\python.exe"
         Write-Host "  (ou defina a variavel de ambiente HARNESS_PYTHON)"
     }
@@ -633,8 +575,8 @@ if ($missing.Count -gt 0) {
 
 if ($CheckOnly) {
     Write-Host ""
-    Write-Host "Verificando escrita em vendor/ e workspace/ ..."
-    $writable = (Test-Writable $vendorRoot) -and (Test-Writable $workspaceRoot)
+    Write-Host "Verificando escrita em workspace/ ..."
+    $writable = Test-Writable $workspaceRoot
     if (-not $writable) {
         Write-Host ""
         Write-Host "Sem permissao de escrita; a instalacao vai falhar." -ForegroundColor Red
@@ -646,17 +588,11 @@ if ($CheckOnly) {
 }
 
 # ---------------------------------------------------------------------------
-# 2. Sincronizar dependencias externas dentro do plugin
+# 2. Preparar o workspace
 # ---------------------------------------------------------------------------
-Write-Step "Preparando vendor e workspace"
+Write-Step "Preparando workspace"
 
-Ensure-Dir $vendorRoot
 Ensure-Dir $workspaceRoot
-if (-not (Test-Writable $vendorRoot)) { throw "sem permissao de escrita em $vendorRoot" }
-
-foreach ($project in $projects) {
-    Sync-Repo $project.Name $project.Remote
-}
 
 # ---------------------------------------------------------------------------
 # 3. Venv do plugin (requirements)
@@ -677,37 +613,8 @@ elseif (Test-Path $hostRequirements) {
     Write-Warn "-HostPython nao informado; requirements-harness.txt nao foi instalado"
 }
 
-if ($WithRag) {
-    # -----------------------------------------------------------------------
-    # 4. Venv do RAG (opcional)
-    # -----------------------------------------------------------------------
-    Write-Step "Instalando o RAG (opcional)"
-
-    $ragDir = Join-Path $vendorRoot "local-rag-system"
-    if (Test-Path (Join-Path $ragDir "requirements.txt")) {
-        if ([version]$script:Python.Version -lt $ragMinimumPython) {
-            Write-Warn "O RAG exige Python $ragMinimumPython+; o Python atual e $($script:Python.Version)."
-            Write-Warn "O core continua funcionando; use -PythonExe para habilitar o RAG."
-        }
-        else {
-            $ragPip = Ensure-Venv $ragDir
-            Upgrade-Pip $ragPip
-            Write-Host "    instalando requirements do RAG (pode demorar varios minutos) ..."
-            Install-Pip $ragPip @("-r", (Join-Path $ragDir "requirements.txt"))
-            Install-Pip $ragPip @("scikit-learn", "requests", "pytest", "httpx")
-        }
-    }
-    else {
-        Write-Warn "local-rag-system nao encontrado em vendor"
-    }
-}
-else {
-    Write-Host ""
-    Write-Host "    RAG opcional nao instalado (use -WithRag para habilitar a busca semantica)." -ForegroundColor DarkGray
-}
-
 # ---------------------------------------------------------------------------
-# 5. Config do workspace
+# 4. Config do workspace
 # ---------------------------------------------------------------------------
 Write-Step "Gerando a secao harness em crivonansky.local.json"
 

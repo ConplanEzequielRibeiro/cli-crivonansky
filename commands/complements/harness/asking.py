@@ -1,14 +1,14 @@
 """Montagem do prompt do ``ask``: contextos e orçamento de tokens.
 
-As notas/fichas foram removidas (R0.5). O ``ask`` compõe mapa, esqueleto, banco,
-código, docs e RAG; o orçamento é estimado em caracteres/token (padrão 4) e
-distribuído por prioridade, com truncamento explícito.
+O ``ask`` compõe brief, mapa, esqueleto, banco e código; o orçamento é estimado
+em caracteres/token (padrão 4) e distribuído por prioridade, com truncamento
+explícito.
 """
 
 from commands.complements.harness_core.formatter import cut_head
 
 # Do mais para o menos importante no corte.
-PRIORITY = ("map", "brief", "skeleton", "db", "code", "docs", "rag")
+PRIORITY = ("map", "brief", "skeleton", "db", "code")
 DEFAULT_CONTEXT = "map,db"
 DEFAULT_CHARS_PER_TOKEN = 4
 MIN_USEFUL_CHARS = 200
