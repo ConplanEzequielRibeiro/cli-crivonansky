@@ -35,6 +35,19 @@ def test_load_config_reads_the_mapper_section(tmp_path, monkeypatch):
     assert data["_path"] == str(base.resolve())
 
 
+def test_load_config_reads_legacy_harness_section(tmp_path, monkeypatch):
+    _use_base(
+        tmp_path,
+        monkeypatch,
+        {"harness": {"workspace": "ws", "legacy": {"repo_path": "repo"}}},
+    )
+
+    data = config.load_config()
+
+    assert data["workspace"] == "ws"
+    assert data["legacy"]["repo_path"] == "repo"
+
+
 def test_local_overlay_wins(tmp_path, monkeypatch):
     base = _use_base(
         tmp_path,
