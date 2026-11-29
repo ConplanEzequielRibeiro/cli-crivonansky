@@ -1,3 +1,6 @@
+# Template da seção `harness` do crivonansky.json / crivonansky.local.json.
+# O install.ps1 converte este YAML em JSON e grava no overlay local.
+# `workspace/harness.yaml` continua aceito na leitura (legado).
 harness_version: 1
 
 # O instalador substitui o marcador de raiz do plugin pelo caminho absoluto

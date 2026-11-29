@@ -156,3 +156,28 @@ def set_docker_environments(
     data["docker"] = docker
     _write(target, data)
     return target, True
+
+
+def set_section(
+    section: str,
+    values: dict,
+    path: str | None = None,
+    *,
+    force: bool = False,
+) -> tuple[Path, bool]:
+    """Grava uma seção arbitrária no overlay local (merge profundo).
+
+    Devolve ``(caminho do overlay, gravado)``. Sem ``force`` e com a seção já
+    preenchida, devolve ``(caminho, False)`` sem tocar no arquivo.
+    """
+    target = local_path(config_path(path))
+    data = _read(target) or {}
+
+    current = data.get(section)
+    if isinstance(current, dict) and current and not force:
+        return target, False
+
+    base = current if isinstance(current, dict) else {}
+    data[section] = merge(base, values)
+    _write(target, data)
+    return target, True

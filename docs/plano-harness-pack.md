@@ -124,11 +124,16 @@ Contrato resultante para cada pack:
 - [x] Atalhos viraram subcomandos do `/harness` (`state-save`, `clean-runs`, ...).
 - Critério: `pytest tests -q` verde; `/help` com 8 comandos; `/harness tasks --capability exec` = 7.
 
-### F5 — Opcional: unificar runtime
-**Não executada.** Ordem recomendada, se for feita:
-1. **Config:** seção `harness:` no `crivonansky.json`/`crivonansky.local.json`; `harness_core/config.py` vira adaptador; corrige a colisão `CRIVONANSKY_CONFIG`.
-2. **Deps:** `requirements-harness.txt` na raiz e remoção da mutação global de `sys.path`; alternativa mais cara é rodar o harness em subprocesso com o venv do plugin.
-3. **Envelope:** usar `core/result_block.py` em vez do formatter duplicado.
+### F5 — Unificar runtime
+**F5a (config única) executado:** a configuração do harness passou a viver na seção
+`harness` do `crivonansky.json`/`crivonansky.local.json`; `--config` e
+`HARNESS_CONFIG` aceitam JSON (seção ou standalone) e `workspace/harness.yaml` continua
+como fallback legado. O `install.ps1` converte `harness.example.yaml` em JSON e grava no
+overlay local. O protocolo de blocos continua YAML (PyYAML permanece).
+
+**F5b (deps) em execução:** remover `bootstrap.ensure_deps()` e a mutação global de
+`sys.path`; `requirements-harness.txt` na raiz + import lazy com erro claro; o venv do
+plugin fica só para o RAG opcional (`vendor/`).
 
 Fixture, vendor, workspace e `install.ps1` permanecem: são dados do pack, como `desktop/bin/`.
 
@@ -176,6 +181,7 @@ Fixture, vendor, workspace e `install.ps1` permanecem: são dados do pack, como 
 | F3 | `test(harness): guardas e docs da promocao a pack` | Testes de layout, AGENTS/READMEs e D1 substituída |
 | E | `refactor(harness): poda de subcomandos duplicados` | `runs`/`env-check` fora dos packs de capacidade; `preprocess`/`env-check`/`history` removidos |
 | F4 | `refactor(harness): colapso logico em um unico pack` | Capacidades viram metadados; `--capability`; atalhos no `/harness` |
+| F5a | `refactor(harness): config unica em JSON` | Seção `harness` no `crivonansky.json`; YAML legado como fallback |
 
 F4 (colapsar 8→1) e F5 (config/deps) **não executadas** — ficam registradas como
 próximos passos opcionais, na ordem config antes de deps.

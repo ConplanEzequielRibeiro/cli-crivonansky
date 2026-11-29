@@ -21,19 +21,34 @@ def test_config_template_renders_plugin_root(tmp_path):
 
 
 def test_write_default_config_keeps_existing_unless_forced(tmp_path):
+    import json
+
     root = tmp_path / "harness"
     root.mkdir()
-    (root / "harness.example.yaml").write_text("a: 1\n", encoding="utf-8")
+    (root / "harness.example.yaml").write_text(
+        'workspace: "{{PLUGIN_ROOT}}/workspace"\n', encoding="utf-8"
+    )
+    base = tmp_path / "crivonansky.json"
+    base.write_text("{}\n", encoding="utf-8")
+    overlay = base.with_name("crivonansky.local.json")
 
-    target = config_template.write_default_config(root)
-    assert target.read_text(encoding="utf-8") == "a: 1\n"
+    target = config_template.write_default_config(root, target_config=base)
+    assert target == base
+    data = json.loads(overlay.read_text(encoding="utf-8"))
+    assert data["harness"]["workspace"].endswith("/workspace")
 
-    target.write_text("manual: true\n", encoding="utf-8")
-    config_template.write_default_config(root)
-    assert target.read_text(encoding="utf-8") == "manual: true\n"
+    data["harness"]["workspace"] = "/manual"
+    overlay.write_text(json.dumps(data), encoding="utf-8")
+    config_template.write_default_config(root, target_config=base)
+    assert (
+        json.loads(overlay.read_text(encoding="utf-8"))["harness"]["workspace"]
+        == "/manual"
+    )
 
-    config_template.write_default_config(root, force=True)
-    assert target.read_text(encoding="utf-8") == "a: 1\n"
+    config_template.write_default_config(root, target_config=base, force=True)
+    assert json.loads(overlay.read_text(encoding="utf-8"))["harness"][
+        "workspace"
+    ].endswith("/workspace")
 
 
 def test_resolve_config_uses_env(tmp_path, monkeypatch):

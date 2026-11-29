@@ -738,10 +738,12 @@ run clean:runs      [--days 30] [--keep 100] [--dry-run]
 
 ## Configuração
 
-Gerada em `workspace/harness.yaml` pelo `install.ps1`. O template
-(`harness.example.yaml`) usa caminhos relativos ao plugin; o instalador troca o
-marcador `{{PLUGIN_ROOT}}` pelo caminho absoluto. Também é possível apontar para
-outro arquivo com `--config` ou `HARNESS_CONFIG`.
+Gerada pelo `install.ps1` como a seção **`harness`** do `crivonansky.local.json`
+(overlay local da config única; o `crivonansky.json` versionado pode trazer
+defaults). O template (`harness.example.yaml`) usa caminhos relativos ao plugin; o
+instalador troca o marcador `{{PLUGIN_ROOT}}` pelo caminho absoluto e converte o YAML
+em JSON. Precedência: `--config` → `HARNESS_CONFIG` → seção `harness` do
+`crivonansky.json` → `workspace/harness.yaml` legado.
 
 Campos relevantes:
 

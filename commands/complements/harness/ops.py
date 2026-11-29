@@ -42,6 +42,16 @@ def resolve_config(config_path_arg: str | None = None) -> str | None:
     if env_path and os.path.isfile(env_path):
         return env_path
 
+    try:
+        from commands.complements.harness_core.config import root_section_exists
+
+        if root_section_exists():
+            from core.packs.config import config_path as root_config_path
+
+            return str(root_config_path())
+    except Exception:  # noqa: BLE001 - config raiz é opcional
+        pass
+
     target = config_path(PLUGIN_ROOT)
     if target.is_file():
         return str(target)
@@ -61,7 +71,7 @@ def config_info(config_path_arg: str | None = None) -> dict:
     workspace = PLUGIN_ROOT / "workspace"
     info = {
         "plugin": str(PLUGIN_ROOT),
-        "config": str(config_path(PLUGIN_ROOT)),
+        "config": resolve_config(config_path_arg) or str(config_path(PLUGIN_ROOT)),
         "workspace": str(workspace),
         "vendor": str(PLUGIN_ROOT / "vendor"),
         "fixture": str(FIXTURE_ROOT),
@@ -221,10 +231,11 @@ def _add_profile_info(info: dict, config: dict) -> None:
     info["skeleton_stack"] = data.get("stack") or "(anterior aos perfis)"
 
 
-def _set_db_env(config_path_arg: str) -> None:
+def _set_db_env(config_path_arg: str | None) -> None:
     os.environ.setdefault("HARNESS_DB_USER", "rotacar_read")
     os.environ.setdefault("HARNESS_DB_PASSWORD", "readpass")
-    os.environ["HARNESS_CONFIG"] = config_path_arg
+    if config_path_arg:
+        os.environ["HARNESS_CONFIG"] = str(config_path_arg)
 
 
 def _powershell(

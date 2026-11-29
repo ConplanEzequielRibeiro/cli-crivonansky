@@ -1,7 +1,8 @@
-"""Gera ``workspace/harness.yaml`` a partir de ``harness.example.yaml``.
+"""Gera a seção ``harness`` no ``crivonansky.local.json``.
 
-Chamado pelo ``install.ps1`` depois de criar o venv do plugin, para que o
-arquivo final fique com caminhos absolutos (independentes do diretório atual).
+Chamado pelo ``install.ps1`` depois de criar o venv do plugin, para que a
+seção fique com caminhos absolutos (independentes do diretório atual). O
+``harness.yaml`` legado continua sendo aceito na leitura.
 """
 
 import argparse

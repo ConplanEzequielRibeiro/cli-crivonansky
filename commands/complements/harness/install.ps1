@@ -4,7 +4,7 @@
 
 .DESCRIPTION
   Verifica Python 3.10+, Git e Docker; cria o venv do plugin com os
-  requirements; e gera <plugin>\workspace\harness.yaml a partir de
+  requirements; e grava a secao harness em crivonansky.local.json a partir de
   harness.example.yaml.
 
   Com -WithRag, tambem clona/atualiza o local-rag-system em <plugin>\vendor e
@@ -13,7 +13,7 @@
   Tudo fica dentro do plugin:
     .venv\      dependencias Python do plugin
     vendor\     local-rag-system (gitignored, so com -WithRag)
-    workspace\  harness.yaml, knowledge\ e runs\ (gitignored)
+    workspace\  knowledge\, runs\ e logs (gitignored)
     fixture\    exemplo-locadora (versionada)
 
   O instalador é idempotente: se uma etapa falhar no meio (clone interrompido,
@@ -29,7 +29,7 @@
   Não exige o Docker (útil em máquinas sem Docker Desktop).
 
 .PARAMETER ForceConfig
-  Sobrescreve workspace\harness.yaml mesmo se ele já existir.
+  Sobrescreve a secao harness no crivonansky.local.json mesmo se ela já existir.
 
 .PARAMETER PythonExe
   Caminho explícito do python.exe (3.10+). Também aceito via HARNESS_PYTHON.
@@ -695,16 +695,16 @@ else {
 # ---------------------------------------------------------------------------
 # 5. Config do workspace
 # ---------------------------------------------------------------------------
-Write-Step "Gerando workspace\harness.yaml"
+Write-Step "Gerando a secao harness em crivonansky.local.json"
 
 if ((Test-Path $writeConfig) -and (Test-Path $pluginPip)) {
     $configArgs = @($writeConfig)
     if ($ForceConfig) { $configArgs += "--force" }
     $config = Invoke-Native (@($pluginPip) + $configArgs)
-    if ($config.ExitCode -ne 0) { throw "Falha ao gerar workspace\harness.yaml`n$($config.Output)" }
+    if ($config.ExitCode -ne 0) { throw "Falha ao gerar a secao harness`n$($config.Output)" }
 }
 else {
-    Write-Warn "scripts\write_config.py nao encontrado; harness.yaml nao foi gerado"
+    Write-Warn "scripts\write_config.py nao encontrado; secao harness nao foi gerada"
 }
 
 # ---------------------------------------------------------------------------

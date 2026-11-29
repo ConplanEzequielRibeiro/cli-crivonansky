@@ -172,7 +172,7 @@ TUI). Sem argumentos, abre a TUI normalmente.
 
 | Subcomando | Uso | O que faz |
 |---|---|---|
-| `install` | `install [--force] [--skip-docker] [--check-only] [--python CAMINHO] [--with-rag]` | Valida pré-requisitos, clona `vendor/`, cria os venvs e gera `workspace/harness.yaml` |
+| `install` | `install [--force] [--skip-docker] [--check-only] [--python CAMINHO] [--with-rag]` | Valida pré-requisitos, clona `vendor/`, cria os venvs e grava a seção `harness` em `crivonansky.local.json` |
 | `start` | `start [--rag] [--no-docker]` | Sobe a fixture MySQL/PHP e, com `--rag`, a API do RAG |
 | `stop` | `stop [--purge]` | Para a fixture e o RAG (`--purge` remove o volume) |
 | `prepare` | `prepare [--full] [--sync] [--rag] [--no-docker]` | Executa `db:snapshot` → `code:skeleton` → `db:links` → `docs:import` |
@@ -192,7 +192,8 @@ Todos aceitam `--config CAMINHO`. O diagnóstico é `run env:check`. `--capabili
 
 Opções globais e ambiente:
 
-- `--config CAMINHO` ou `HARNESS_CONFIG` escolhem outro `harness.yaml`;
+- `--config CAMINHO` ou `HARNESS_CONFIG` escolhem outro arquivo (JSON com seção `harness`
+  ou `harness.yaml` legado);
 - `HARNESS_DB_USER` / `HARNESS_DB_PASSWORD` alimentam as tarefas `db:*`
   (o `start` define `rotacar_read`/`readpass` por padrão).
 
@@ -236,7 +237,7 @@ o mesmo pipeline das tarefas (política, confirmação `y/N`, redact, truncament
 
 Cada comando é `read`, `write`, `destructive` ou `denied`; comandos destrutivos exigem
 `allow_destructive: true` no bloco, e `/harness*` nunca roda por aqui. A classificação
-local fica em `cli.commands` no `harness.yaml`. Detalhes em
+local fica em `cli.commands` na seção `harness` da config. Detalhes em
 `commands/complements/harness/README.md`.
 
 ### Comandos utilitários
@@ -317,7 +318,7 @@ crivonansky/
 ├── api.ps1                # Launcher da API (ativa o .venv)
 ├── crivonansky.py         # Entry point
 ├── runfile.py             # Tasks do usuário (opcional)
-├── crivonansky.json       # Estrutura da config dos packs (versionada)
+├── crivonansky.json       # Estrutura da config dos packs e do harness (versionada)
 ├── crivonansky.local.json # Dados da máquina (gitignored)
 ├── requirements.txt       # Base
 ├── requirements-web.txt   # Extra /web
