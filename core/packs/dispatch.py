@@ -7,9 +7,15 @@ import sys
 from rich.markup import escape
 
 from core.command import Command
+from core.packs.args import ArgError, parse, usage_line, usage_lines
 from core.packs.manifest import PackManifest, SubCommand
 
 _HELP_TOKENS = ("--help", "-h", "help")
+
+
+def _wants_help(rest: list[str]) -> bool:
+    """``--help``/``-h`` em qualquer posição, ou ``help`` sozinho."""
+    return rest == ["help"] or any(token in ("--help", "-h") for token in rest)
 
 
 class PackCommand(Command):
@@ -25,15 +31,16 @@ class PackCommand(Command):
 
     # ------------------------------------------------------------------ help
     def _sub_usage(self, sub: str, spec: SubCommand) -> str:
-        line = f"/{self.name} {sub} {spec.usage}".rstrip()
+        lines = usage_lines(self.name, sub, spec)
         if spec.description:
-            line = f"{line}\n  {spec.description}"
-        return line
+            lines.append(f"  {spec.description}")
+        return "\n".join(lines)
 
     def get_usage(self) -> str:
         lines = [f"/{self.name} - {self.description}", "", "Uso:"]
         for sub, spec in self.manifest.SUBS.items():
-            lines.append(f"  /{self.name} {sub} {spec.usage}".rstrip())
+            for line in usage_lines(self.name, sub, spec):
+                lines.append(f"  {line}")
         return "\n".join(lines)
 
     # ------------------------------------------------------------------ exec
@@ -45,6 +52,16 @@ class PackCommand(Command):
                 f"(atual: '{sys.platform}')"
             )
         return None
+
+    def _error_usage(self, sub: str, spec: SubCommand, rest: list[str]) -> str:
+        action = None
+        if spec.actions and rest and not rest[0].startswith("-"):
+            names = {item.name for item in spec.actions}
+            if rest[0] in names:
+                action = rest[0]
+        if action:
+            return usage_line(self.name, sub, spec, action)
+        return usage_lines(self.name, sub, spec)[0]
 
     def execute(self, args):
         error = self.platform_error()
@@ -74,11 +91,23 @@ class PackCommand(Command):
                 "subcommands": sorted(self.manifest.SUBS),
             }
 
-        if any(token in _HELP_TOKENS for token in rest):
+        if _wants_help(rest):
             print(self._sub_usage(sub, spec))
             return True, {"help": True}
 
-        result = spec.load()(self, list(rest))
+        if spec.options or spec.actions:
+            try:
+                parsed = parse(spec, list(rest))
+            except ArgError as exc:
+                print(f"[red]{escape(exc.message)}[/red]")
+                print(self._sub_usage(sub, spec))
+                return False, exc.payload(
+                    self._error_usage(sub, spec, list(rest))
+                )
+            result = spec.load()(self, parsed)
+        else:
+            result = spec.load()(self, list(rest))
+
         if result is None:  # contrato defensivo do executor
             return True, None
         return result
