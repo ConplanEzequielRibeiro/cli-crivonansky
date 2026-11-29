@@ -23,8 +23,7 @@ PACK = HarnessPackManifest(
     DEFAULT_LLM_DENIED=("clean:artifacts", "clean:runs"),
     LOAD_TASKS=_load_tasks,
     SUBS={
-        # `runs` é o atalho de clean:runs; o histórico vira `history`.
-        **capability_subs(runs="history"),
+        **capability_subs(),
         "artifacts": shortcut_sub(
             "clean_artifacts",
             "[--scope <tipo>] [--dry-run] [--config <caminho>]",

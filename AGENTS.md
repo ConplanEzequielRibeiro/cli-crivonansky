@@ -89,7 +89,6 @@ Lifecycle subcommands:
 /harness start [--rag] [--no-docker]
 /harness stop [--purge]
 /harness prepare [--full] [--sync] [--rag] [--no-docker]
-/harness preprocess [--sync] [--full] [--no-codeknow] [--no-wiki]   # alias de code:skeleton
 /harness config
 ```
 
@@ -101,8 +100,8 @@ Contract subcommands:
 /harness ask --question "pergunta" [--context map,db,code,docs,rag,skeleton] [--budget TOKENS]
 /harness-state save | load [--last | --name NOME] | list
 /harness-watch clip [--stop] | downloads [--path P] [--stop]
-/harness-clean artifacts [--scope ...] | runs [--days N] [--keep N] | history
-/harness prompt | tasks | runs [--last N] | env-check
+/harness-clean artifacts [--scope ...] | runs [--days N] [--keep N]
+/harness prompt | tasks | runs [--last N] | run env:check
 /harness hooks install|uninstall|status
 ```
 

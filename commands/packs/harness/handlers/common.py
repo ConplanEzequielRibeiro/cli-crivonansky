@@ -81,9 +81,3 @@ def render_prompt(pack, args):
         _config(args),
         no_clipboard=args.get("no_clipboard", False),
     )
-
-
-def env_check(pack, args):
-    from commands.complements.harness_core import commands
-
-    return commands.env_check(pack.manifest.NAME, _config(args))

@@ -10,7 +10,6 @@ Validação: pipelines test:run, verify e lint
 /harness-validate tasks
 /harness-validate runs [--last N]
 /harness-validate prompt
-/harness-validate env-check
 /harness-validate run <tarefa> [--chave valor ...] [--yes] [--dry-run]
 /harness-validate exec --clip | --file F | --stdin [--yes] [--dry-run]
 ```

@@ -110,18 +110,6 @@ PACK = HarnessPackManifest(
                 CONFIG_OPTION,
             ),
         ),
-        "preprocess": SubCommand(
-            "",
-            f"{_HANDLERS}.lifecycle:preprocess",
-            "Alias de code:skeleton (compatibilidade)",
-            options=(
-                Option("sync", type="bool", help="Encadeia rag:sync"),
-                Option("full", type="bool", help="Coleta completa"),
-                Option("no-codeknow", type="bool", help="Aceito e ignorado"),
-                Option("no-wiki", type="bool", help="Aceito e ignorado"),
-                CONFIG_OPTION,
-            ),
-        ),
         "config": SubCommand(
             "",
             f"{_HANDLERS}.lifecycle:config",
@@ -155,6 +143,15 @@ PACK = HarnessPackManifest(
             ),
             options=(CONFIG_OPTION,),
             default_action="status",
+        ),
+        "runs": SubCommand(
+            "",
+            f"{_HANDLERS}.common:list_runs",
+            "Últimas execuções registradas",
+            options=(
+                Option("last", type="int", default=10, metavar="N"),
+                CONFIG_OPTION,
+            ),
         ),
         **capability_subs(),
     },

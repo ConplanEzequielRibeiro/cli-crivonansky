@@ -221,7 +221,3 @@ def render_prompt(
             pass
     print(text)
     return True, {"pack": pack_id}
-
-
-def env_check(pack_id: str, config_path: str | None = None) -> tuple[bool, dict]:
-    return run_task(pack_id, config_path, "env:check", {})

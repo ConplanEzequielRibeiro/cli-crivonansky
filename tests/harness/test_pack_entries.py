@@ -25,7 +25,7 @@ PACK_IDS = {
     "harness_clean",
     "harness_cli",
 }
-CAPABILITY = {"run", "exec", "tasks", "runs", "prompt", "env-check"}
+CAPABILITY = {"run", "exec", "tasks", "prompt"}
 
 
 def test_no_loose_harness_commands():
@@ -59,11 +59,13 @@ def test_harness_owns_lifecycle_and_context():
         "start",
         "stop",
         "prepare",
-        "preprocess",
         "config",
         "ask",
         "hooks",
+        "runs",
     } <= subs
+    assert "preprocess" not in subs
+    assert "env-check" not in subs
 
 
 def test_run_is_passthrough_with_free_usage():
@@ -80,11 +82,22 @@ def test_capability_packs_share_the_common_subs():
         assert CAPABILITY <= set(manifest.SUBS), pack_id
 
 
-def test_clean_keeps_runs_shortcut_and_history():
+def test_capability_packs_do_not_duplicate_history_or_env_check():
+    for pack_id, manifest in manifests().items():
+        if pack_id == "harness":
+            continue
+        subs = manifest.SUBS
+        assert "env-check" not in subs, pack_id
+        if "runs" in subs:
+            # `/harness-clean runs` é o atalho de clean:runs, não o histórico.
+            assert subs["runs"].target.endswith(":clean_runs"), pack_id
+
+
+def test_clean_keeps_runs_shortcut():
     subs = manifests()["harness_clean"].SUBS
 
     assert subs["runs"].target.endswith(":clean_runs")
-    assert subs["history"].target.endswith(":list_runs")
+    assert "history" not in subs
 
 
 def test_owner_map_covers_every_manifest_task():

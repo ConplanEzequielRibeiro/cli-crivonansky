@@ -108,6 +108,13 @@ Contrato resultante para cada pack:
 - [x] D1 marcada como substituída em `docs/plano-packs.md`.
 - Critério: `pytest tests -q` verde + smoke `/help`, `/harness-exec --help`.
 
+### E — Extração de subcomandos (pré-requisito do F4)
+- [x] `runs` e `env-check` removidos dos 7 packs de capacidade (saída idêntica; `runs` só no `/harness`).
+- [x] `preprocess` e `env-check` removidos do `/harness` (usar `run code:skeleton` e `run env:check`).
+- [x] `history` removido do `/harness-clean` (só existia para evitar colisão com o atalho `runs`).
+- [x] Referências mortas corrigidas (TUI, parser e docs).
+- Resultado: 50 entradas; nenhum subcomando movido para outro pack (os candidatos dependem do runtime do harness).
+
 ### F4 — Opcional: colapsar 8 → 1 `/harness`
 **Não executada.** Recomendação: só depois de F2/F3 estabilizarem.
 Risco: `exec` (blocos `crivonansky`) colide semanticamente com o antigo `/harness-exec`; sem aliases (D3), é quebra de scripts, MCP e `policy.llm_denied` por comando.
@@ -162,6 +169,7 @@ Fixture, vendor, workspace e `install.ps1` permanecem: são dados do pack, como 
 | F1 | `feat(packs): subcomando passthrough` | `SubCommand.passthrough` + validação + testes |
 | F2 | `refactor(harness): 8 comandos viram packs do registry` | Manifestos, handlers, `commands.py`, `packs.py` via `discover()`; remoção dos comandos soltos |
 | F3 | `test(harness): guardas e docs da promocao a pack` | Testes de layout, AGENTS/READMEs e D1 substituída |
+| E | `refactor(harness): poda de subcomandos duplicados` | `runs`/`env-check` fora dos packs de capacidade; `preprocess`/`env-check`/`history` removidos |
 
 F4 (colapsar 8→1) e F5 (config/deps) **não executadas** — ficam registradas como
 próximos passos opcionais, na ordem config antes de deps.

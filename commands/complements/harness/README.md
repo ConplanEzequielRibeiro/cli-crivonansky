@@ -153,7 +153,6 @@ Para reinstalar do zero, remova `vendor/` e/ou `.venv/` e rode `/harness install
 /harness prepare                  # db:snapshot, code:skeleton, db:links, docs:import
 /harness prepare --sync           # + rag:sync
 /harness prepare --full           # esqueleto completo + ingestão completa
-/harness preprocess --sync        # esqueleto + rag:sync
 /harness config                   # mostra caminhos usados
 ```
 
@@ -176,15 +175,14 @@ só sobe com `--rag`; sem Docker, use `--no-docker` (no-op sem `--rag`).
 /harness tasks
 /harness runs [--last N]
 /harness hooks install|uninstall|status
-/harness env-check
+/harness run env:check
 ```
 
 Opção global: `--config CAMINHO` (ou a variável `HARNESS_CONFIG`).
 
-Os packs de capacidade repetem o mesmo contrato (`run`, `exec`, `tasks`, `runs`,
-`prompt`, `env-check`) e acrescentam atalhos: `/harness-state save|load|list`,
-`/harness-watch clip|downloads`, `/harness-clean artifacts|runs|history`,
-`/harness-patch apply` e `/harness-cli list`.
+Os packs de capacidade repetem o mesmo contrato (`run`, `exec`, `tasks`, `prompt`) e
+acrescentam atalhos: `/harness-state save|load|list`, `/harness-watch clip|downloads`,
+`/harness-clean artifacts|runs`, `/harness-patch apply` e `/harness-cli list`.
 
 ### `exec`
 
@@ -225,13 +223,13 @@ intent e descrição, mais a lista de tarefas negadas a blocos do LLM (`policy` 
 no prompt automaticamente. A saída segue o mesmo pipeline das demais tarefas (bloco
 `crivonansky-result` impresso e copiado para o clipboard; `--no-clipboard` desliga a cópia).
 
-### `tasks` / `runs` / `hooks` / `env-check`
+### `tasks` / `runs` / `hooks`
 
 - `tasks`: lista `tarefa`, `intent` (`read`/`write`) e descrição.
 - `runs --last N`: lista as últimas execuções de `workspace/runs/runs.jsonl`.
 - `hooks install|uninstall|status`: instala/remove hooks `post-commit` e `post-merge` no
   repositório legado. O padrão é `code:skeleton` (incremental); ajuste `hooks.tasks`.
-- `env:check`: verifica git, Docker, workspace e `tools.*`. Docker e a API do RAG são
+- `run env:check`: verifica git, Docker, workspace e `tools.*`. Docker e a API do RAG são
   avisos, não falhas — o core funciona sem eles.
 
 ## Flags comuns

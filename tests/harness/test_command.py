@@ -19,7 +19,6 @@ def test_help_lists_lifecycle_and_contract_subcommands():
         "start",
         "stop",
         "prepare",
-        "preprocess",
         "config",
         "exec",
         "run",
@@ -27,7 +26,6 @@ def test_help_lists_lifecycle_and_contract_subcommands():
         "tasks",
         "runs",
         "hooks",
-        "env-check",
     ):
         assert subcommand in text
 

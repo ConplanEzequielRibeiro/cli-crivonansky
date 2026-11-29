@@ -176,7 +176,6 @@ TUI). Sem argumentos, abre a TUI normalmente.
 | `start` | `start [--rag] [--no-docker]` | Sobe a fixture MySQL/PHP e, com `--rag`, a API do RAG |
 | `stop` | `stop [--purge]` | Para a fixture e o RAG (`--purge` remove o volume) |
 | `prepare` | `prepare [--full] [--sync] [--rag] [--no-docker]` | Executa `db:snapshot` → `code:skeleton` → `db:links` → `docs:import` |
-| `preprocess` | `preprocess [--sync] [--full] [--no-codeknow] [--no-wiki]` | Alias de `code:skeleton` (compatibilidade) |
 | `config` | `config` | Mostra plugin, config, workspace, vendor, fixture, venv e perfil de stack |
 | `exec` | `exec --clip \| --file F \| --stdin [--yes] [--dry-run]` | Executa blocos `crivonansky` |
 | `run` | `run <task> [--chave valor ...] [--yes] [--dry-run]` | Executa uma tarefa do catálogo |
@@ -185,11 +184,11 @@ TUI). Sem argumentos, abre a TUI normalmente.
 | `tasks` | `tasks` | Lista o catálogo de tarefas |
 | `runs` | `runs [--last N]` | Lista o histórico de execuções |
 | `hooks` | `hooks install\|uninstall\|status` | Gerencia hooks `post-commit`/`post-merge` |
-| `env-check` | `env-check` | Diagnostica git, Docker, workspace e RAG |
 
-Todos aceitam `--config CAMINHO`. Tarefas de estado, monitores, limpeza e CLI ficam nos
-packs próprios (`/harness-state`, `/harness-watch`, `/harness-clean`, `/harness-cli`),
-que também aceitam `run`, `exec`, `tasks`, `runs`, `prompt` e `env-check`.
+Todos aceitam `--config CAMINHO`. O diagnóstico é `run env:check`. Tarefas de estado,
+monitores, limpeza e CLI ficam nos packs próprios (`/harness-state`,
+`/harness-watch`, `/harness-clean`, `/harness-cli`), que também aceitam `run`, `exec`,
+`tasks` e `prompt`.
 
 Opções globais e ambiente:
 
@@ -214,7 +213,7 @@ python crivonansky.py harness ask --question "como funciona o aluguel?" --contex
 
 # diagnóstico
 python crivonansky.py harness config
-python crivonansky.py harness env-check
+python crivonansky.py harness run env:check
 ```
 
 Tarefas de leitura rodam direto; tarefas de escrita pedem confirmação `y/N`. O `--yes`

@@ -44,13 +44,13 @@ def shortcut_sub(handler: str, usage: str, description: str) -> SubCommand:
     )
 
 
-def capability_subs(*, runs: str | None = "runs") -> dict[str, SubCommand]:
+def capability_subs() -> dict[str, SubCommand]:
     """Subcomandos comuns a todo pack de capacidade.
 
-    ``runs`` controla o nome do histórico (``None`` remove); o ``/harness-clean``
-    usa ``history`` porque ``runs`` já é o atalho de ``clean:runs``.
+    ``runs`` e ``env-check`` ficam só no ``/harness``: o histórico não é
+    filtrado por pack e o diagnóstico é a mesma tarefa ``env:check``.
     """
-    subs: dict[str, SubCommand] = {
+    return {
         "run": SubCommand(
             "<tarefa> [--chave valor ...]",
             f"{COMMON}:run_task",
@@ -83,21 +83,4 @@ def capability_subs(*, runs: str | None = "runs") -> dict[str, SubCommand]:
             description="Prompt do pack para o LLM",
             options=(NO_CLIPBOARD_OPTION, CONFIG_OPTION),
         ),
-        "env-check": SubCommand(
-            "",
-            f"{COMMON}:env_check",
-            description="Verifica o ambiente do harness",
-            options=(CONFIG_OPTION,),
-        ),
     }
-    if runs:
-        subs[runs] = SubCommand(
-            "",
-            f"{COMMON}:list_runs",
-            description="Últimas execuções registradas",
-            options=(
-                Option("last", type="int", default=10, metavar="N"),
-                CONFIG_OPTION,
-            ),
-        )
-    return subs

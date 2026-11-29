@@ -66,20 +66,6 @@ def prepare(pack, args):
     )
 
 
-def preprocess(pack, args):
-    from commands.complements.harness import ops
-
-    return _op(
-        ops.preprocess(
-            sync=args.get("sync", False),
-            full=args.get("full", False),
-            no_codeknow=args.get("no_codeknow", False),
-            no_wiki=args.get("no_wiki", False),
-            config_path_arg=args.get("config"),
-        )
-    )
-
-
 def config(pack, args):
     from commands.complements.harness import ops
 
