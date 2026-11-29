@@ -42,8 +42,19 @@ def test_full_flow(tmp_path, capsys, monkeypatch):
     # 1. skeleton (gera o mapa) e ask com contexto de mapa
     ok, _ = cmd.execute(["run", "code:skeleton", "--config", config_path])
     assert ok
-    ok, _ = cmd.execute(["ask", "como salva o veiculo?", "--context", "map", "--budget", "800",
-                         "--config", config_path])
+    ok, _ = cmd.execute(
+        [
+            "ask",
+            "--question",
+            "como salva o veiculo?",
+            "--context",
+            "map",
+            "--budget",
+            "800",
+            "--config",
+            config_path,
+        ]
+    )
     prompt = capsys.readouterr().out
     assert ok and "## Mapa do código" in prompt and "## Uso do orçamento" in prompt
 

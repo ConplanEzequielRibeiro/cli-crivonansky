@@ -1,10 +1,9 @@
 """Comando /harness — ponto de entrada do harness de desenvolvimento assistido."""
 
-import sys
-
 from core.command import Command
 
 from .complements.harness import ops
+from .complements.harness_core.args import extract_config
 
 
 class HarnessCommand(Command):
@@ -19,11 +18,11 @@ class HarnessCommand(Command):
   /harness preprocess [--sync] [--full] [--no-codeknow] [--no-wiki]
   /harness config
   /harness exec --clip | --file F | --stdin [--yes] [--dry-run] [--no-clipboard]
-  /harness run <task> [--param k=v ...] [--yes] [--dry-run] [--no-clipboard]
+  /harness run <task> [--chave valor ...] [--yes] [--dry-run] [--no-clipboard]
       ex.: run code:skeleton --level map | run code:skeleton --level dir --path cadastro
-           run code:skeleton --param split_map=true          (mapa completo em partes)
+           run code:skeleton --split-map=true                (mapa completo em partes)
            run code:skeleton --level part --part 2            (uma parte do mapa)
-  /harness ask "<pergunta>" [--context map,db,code,docs,rag,skeleton] [--budget TOKENS] [--no-clipboard]
+  /harness ask --question "<pergunta>" [--context map,db,code,docs,rag,skeleton] [--budget TOKENS] [--no-clipboard]
   /harness prompt
   /harness tasks
   /harness runs [--last N]
@@ -35,14 +34,7 @@ class HarnessCommand(Command):
 
     # ------------------------------------------------------------------
     def execute(self, args):
-        args = list(args)
-
-        config_path = None
-        if "--config" in args:
-            index = args.index("--config")
-            if index + 1 < len(args):
-                config_path = args[index + 1]
-                del args[index : index + 2]
+        config_path, args = extract_config(list(args))
 
         sub = args[0] if args else "help"
         rest = args[1:]
@@ -120,27 +112,10 @@ class HarnessCommand(Command):
         try:
             self._ensure_runtime()
 
-            if sub == "tasks":
-                from .complements.harness_core.catalog import all_tasks
-
-                specs = all_tasks()
-                for spec in specs:
-                    print(f"{spec.name:<14} [{spec.intent:<5}] {spec.description}")
-                return True, {"count": len(specs)}
-            if sub == "exec":
-                return self._exec(config_path, rest)
-            if sub == "run":
-                return self._run(config_path, rest)
             if sub == "ask":
                 return self._ask(config_path, rest)
-            if sub == "prompt":
-                return self._single(config_path, "prompt", {})
-            if sub == "runs":
-                return self._runs(config_path, rest)
             if sub == "hooks":
                 return self._hooks(config_path, rest)
-            if sub == "env:check":
-                return self._single(config_path, "env:check", {})
         except Exception as exc:  # noqa: BLE001
             print(f"[harness] erro: {exc}")
             return False, {"error": str(exc)}
@@ -182,83 +157,6 @@ class HarnessCommand(Command):
             "status": result.status,
         }
 
-    def _exec(self, config_path, args):
-        from .complements.harness_core.engine import HarnessEngine
-
-        yes = "--yes" in args
-        dry_run = "--dry-run" in args
-        no_clipboard = "--no-clipboard" in args
-
-        source = "clip"
-        path = None
-        if "--file" in args:
-            index = args.index("--file")
-            if index + 1 < len(args):
-                path = args[index + 1]
-            source = "file"
-        elif "--stdin" in args:
-            source = "stdin"
-
-        text = self._read_source(source, path)
-        engine = HarnessEngine(
-            config_path=config_path,
-            interactive=True,
-            yes=yes,
-            dry_run=dry_run,
-            sinks=["stdout"] if no_clipboard else None,
-        )
-        results, error = engine.handle_text(text, yes_allowed=False)
-
-        if error:
-            print(f"[harness] {error}")
-            return False, {"error": error}
-
-        statuses = [item["status"] for item in results]
-        ok = all(status == "success" for status in statuses)
-        return ok, {"count": len(results), "statuses": statuses}
-
-    def _run(self, config_path, args):
-        task, params, flags = self._parse_run_args(args)
-        if not task:
-            print("[harness] informe a tarefa")
-            return False, {"error": "tarefa ausente"}
-
-        return self._single(
-            config_path,
-            task,
-            params,
-            yes_allowed=True,
-            yes=flags["yes"],
-            dry_run=flags["dry_run"],
-            no_clipboard=flags["no_clipboard"],
-        )
-
-    def _single(
-        self,
-        config_path,
-        task,
-        params,
-        yes_allowed=True,
-        yes=False,
-        dry_run=False,
-        no_clipboard=False,
-    ):
-        import yaml
-
-        from .complements.harness_core.engine import HarnessEngine
-
-        engine = HarnessEngine(
-            config_path=config_path,
-            interactive=True,
-            yes=yes,
-            dry_run=dry_run,
-            sinks=["stdout"] if no_clipboard else None,
-        )
-        block = {"harness": 1, "task": task, "params": params or {}}
-        raw = yaml.safe_dump(block, allow_unicode=True, sort_keys=False)
-        _text, status = engine.handle_block(raw, yes_allowed=yes_allowed)
-        return status == "success", {"status": status}
-
     def _ask(self, config_path, args):
         from .complements.harness_core.catalog import get_task
         from .complements.harness_core.engine import HarnessEngine
@@ -269,30 +167,53 @@ class HarnessCommand(Command):
         context = None
         budget = None
         no_clipboard = False
-        question_parts = []
+        question = None
         index = 0
         while index < len(args):
-            if args[index] == "--context" and index + 1 < len(args):
+            item = args[index]
+            if item == "--question" and index + 1 < len(args):
+                question = args[index + 1]
+                index += 2
+            elif item.startswith("--question="):
+                question = item.split("=", 1)[1]
+                index += 1
+            elif item == "--context" and index + 1 < len(args):
                 context = args[index + 1]
                 index += 2
-            elif args[index] == "--budget" and index + 1 < len(args):
+            elif item.startswith("--context="):
+                context = item.split("=", 1)[1]
+                index += 1
+            elif item == "--budget" and index + 1 < len(args):
                 try:
                     budget = int(args[index + 1])
                 except ValueError:
                     print("[harness] --budget deve ser um número de tokens")
-                    return False, {"error": "budget inválido"}
+                    return False, {
+                        "error": "budget inválido",
+                        "kind": "invalid_value",
+                        "option": "--budget",
+                    }
                 index += 2
-            elif args[index] == "--no-clipboard":
+            elif item == "--no-clipboard":
                 no_clipboard = True
                 index += 1
             else:
-                question_parts.append(args[index])
-                index += 1
+                print(f"[harness] argumento inesperado: {item}")
+                return False, {
+                    "error": f"argumento inesperado: {item}",
+                    "kind": "unexpected_argument",
+                    "argument": item,
+                    "usage": '/harness ask --question "<pergunta>" [--context ...]',
+                }
 
-        question = " ".join(question_parts).strip()
         if not question:
-            print("[harness] informe a pergunta")
-            return False, {"error": "pergunta ausente"}
+            print("[harness] informe a pergunta (--question)")
+            return False, {
+                "error": "pergunta ausente",
+                "kind": "missing_required",
+                "missing": ["question"],
+                "usage": '/harness ask --question "<pergunta>"',
+            }
 
         engine = HarnessEngine(config_path=config_path, interactive=True)
         output_cfg = engine.config.get("output") or {}
@@ -573,72 +494,4 @@ class HarnessCommand(Command):
         print(f"[harness] acao de hooks desconhecida: {action}")
         return False, {"error": "acao desconhecida"}
 
-    def _runs(self, config_path, args):
-        from .complements.harness_core.engine import HarnessEngine
-
-        count = 10
-        if "--last" in args:
-            index = args.index("--last")
-            if index + 1 < len(args):
-                try:
-                    count = int(args[index + 1])
-                except ValueError:
-                    count = 10
-
-        engine = HarnessEngine(config_path=config_path, interactive=True)
-        records = engine.runs.last(count)
-        for record in records:
-            print(
-                f"{record.get('id')}  {record.get('task'):<12} "
-                f"{record.get('status'):<8} {record.get('duration_ms')}ms"
-            )
-        return True, {"count": len(records)}
-
     # ------------------------------------------------------------------
-    def _read_source(self, source: str, path: str | None) -> str:
-        if source == "file":
-            if not path:
-                raise ValueError("informe o caminho com --file")
-            with open(path, "r", encoding="utf-8") as fh:
-                return fh.read()
-
-        if source == "stdin":
-            return sys.stdin.read()
-
-        import pyperclip
-
-        return pyperclip.paste()
-
-    def _parse_run_args(self, args):
-        task = None
-        params = {}
-        flags = {"yes": False, "dry_run": False, "no_clipboard": False}
-
-        index = 0
-        while index < len(args):
-            item = args[index]
-
-            if item == "--yes":
-                flags["yes"] = True
-            elif item == "--dry-run":
-                flags["dry_run"] = True
-            elif item == "--no-clipboard":
-                flags["no_clipboard"] = True
-            elif item == "--param":
-                index += 1
-                if index < len(args):
-                    key, _, value = args[index].partition("=")
-                    params[key] = value
-            elif item.startswith("--"):
-                key = item[2:].replace("-", "_")
-                if index + 1 < len(args) and not args[index + 1].startswith("--"):
-                    params[key] = args[index + 1]
-                    index += 1
-                else:
-                    params[key] = True
-            elif task is None:
-                task = item
-
-            index += 1
-
-        return task, params, flags

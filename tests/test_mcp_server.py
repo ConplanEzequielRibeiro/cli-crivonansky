@@ -80,10 +80,8 @@ def test_run_read_task_builds_params_without_yes(monkeypatch):
     assert captured["argv"] == [
         "run",
         "code:skeleton",
-        "--param",
-        "level=map",
-        "--param",
-        "split_map=true",
+        "--level=map",
+        "--split-map=true",
     ]
 
 
@@ -104,8 +102,7 @@ def test_run_list_param_is_joined_with_commas(monkeypatch):
     assert captured["argv"] == [
         "run",
         "code:skeleton",
-        "--param",
-        "exclude=relatorios,*_old.php",
+        "--exclude=relatorios,*_old.php",
     ]
 
 
@@ -199,7 +196,7 @@ def test_ask_builds_context_and_budget(monkeypatch):
 
     mcp_server.tool_ask({"question": "como salva?", "context": "map,db", "budget": "800"})
 
-    assert captured["argv"] == ["ask", "como salva?", "--context", "map,db", "--budget", "800"]
+    assert captured["argv"] == ["ask", "--question", "como salva?", "--context", "map,db", "--budget", "800"]
 
 
 def test_invoke_appends_no_clipboard_to_the_cli(monkeypatch):

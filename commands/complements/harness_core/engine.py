@@ -240,9 +240,14 @@ class HarnessEngine:
                 )
 
         if self.dry_run:
-            return self._finish(
-                block.id, block.task, "success", 0, start, "dry-run: não executado", "", [], raw
-            )
+            declared = set(spec.required) | set(spec.optional)
+            if "dry_run" in declared:
+                # A tarefa sabe simular (ex.: clean:artifacts devolve o plano).
+                block.params.setdefault("dry_run", True)
+            else:
+                return self._finish(
+                    block.id, block.task, "success", 0, start, "dry-run: não executado", "", [], raw
+                )
 
         try:
             result = spec.handler(ctx, block.params)

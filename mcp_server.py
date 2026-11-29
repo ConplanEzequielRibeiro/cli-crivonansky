@@ -240,6 +240,11 @@ def tool_tasks(_arguments: dict) -> tuple[str, bool]:
     return "\n".join(lines), False
 
 
+def _param_argv(key: str, value) -> list[str]:
+    """Uma opção nomeada no formato ``--chave=valor`` (kebab-case)."""
+    return [f"--{str(key).replace('_', '-')}={_stringify(value)}"]
+
+
 def tool_run(arguments: dict) -> tuple[str, bool]:
     task = str(arguments.get("task") or "").strip()
     if not task:
@@ -271,7 +276,7 @@ def tool_run(arguments: dict) -> tuple[str, bool]:
 
     argv = ["run", task]
     for key, value in params.items():
-        argv += ["--param", f"{key}={_stringify(value)}"]
+        argv += _param_argv(key, value)
     if arguments.get("dry_run"):
         argv.append("--dry-run")
     if write_task:
@@ -302,7 +307,7 @@ def _params_argv(arguments: dict, keys) -> list[str]:
     for key in keys:
         value = arguments.get(key)
         if value is not None:
-            argv += ["--param", f"{key}={_stringify(value)}"]
+            argv += _param_argv(key, value)
     return argv
 
 
@@ -336,10 +341,10 @@ def tool_audit_removal(arguments: dict) -> tuple[str, bool]:
             "Peça ao usuário para habilitar `CRIVONANSKY_ALLOW_WRITE=1`.",
             True,
         )
-    argv = ["run", "audit:removal", "--param", f"target={target}", "--yes", "--json"]
+    argv = ["run", "audit:removal", f"--target={target}", "--yes", "--json"]
     matcher = arguments.get("matcher")
     if matcher:
-        argv += ["--param", f"matcher={_stringify(matcher)}"]
+        argv += _param_argv("matcher", matcher)
     return _invoke(argv)
 
 
@@ -354,7 +359,7 @@ def tool_ask(arguments: dict) -> tuple[str, bool]:
     question = str(arguments.get("question") or "").strip()
     if not question:
         return "parâmetro obrigatório: question.", True
-    argv = ["ask", question]
+    argv = ["ask", "--question", question]
     context = arguments.get("context")
     if context:
         argv += ["--context", str(context)]

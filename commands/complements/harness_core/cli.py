@@ -2,22 +2,14 @@
 
 from __future__ import annotations
 
+from core.packs.args import ArgError
+
 from . import packs
+from .args import extract_config, parse_run_args
 
 
 def _manifest(pack: str):
     return packs.manifests()[pack]
-
-
-def _extract_config(argv: list[str]) -> tuple[str | None, list[str]]:
-    args = list(argv)
-    path = None
-    if "--config" in args:
-        index = args.index("--config")
-        if index + 1 < len(args):
-            path = args[index + 1]
-            del args[index : index + 2]
-    return path, args
 
 
 def _forward_enabled(config_path: str | None) -> bool:
@@ -67,39 +59,6 @@ def _read_source(source: str, path: str | None) -> str:
     import pyperclip
 
     return pyperclip.paste()
-
-
-def _parse_run_args(args):
-    task = None
-    params = {}
-    flags = {"yes": False, "dry_run": False, "no_clipboard": False}
-
-    index = 0
-    while index < len(args):
-        item = args[index]
-        if item == "--yes":
-            flags["yes"] = True
-        elif item == "--dry-run":
-            flags["dry_run"] = True
-        elif item == "--no-clipboard":
-            flags["no_clipboard"] = True
-        elif item == "--param":
-            index += 1
-            if index < len(args):
-                key, _, value = args[index].partition("=")
-                params[key] = value
-        elif item.startswith("--"):
-            key = item[2:].replace("-", "_")
-            if index + 1 < len(args) and not args[index + 1].startswith("--"):
-                params[key] = args[index + 1]
-                index += 1
-            else:
-                params[key] = True
-        elif task is None:
-            task = item
-        index += 1
-
-    return task, params, flags
 
 
 def _single(pack, config_path, task, params, yes=False, dry_run=False, no_clipboard=False):
@@ -176,7 +135,7 @@ def _runs(pack, config_path, args):
 
 def execute(pack: str, argv: list[str]) -> tuple[bool, dict]:
     """Executa um subcomando do CLI para o pack informado."""
-    config_path, args = _extract_config(list(argv))
+    config_path, args = extract_config(list(argv))
     if not args:
         print(f"[{_manifest(pack).COMMAND}] informe um subcomando (exec, run, tasks, runs, prompt, env:check)")
         return False, {"error": "subcomando ausente"}
@@ -205,7 +164,11 @@ def execute(pack: str, argv: list[str]) -> tuple[bool, dict]:
     if sub == "exec":
         return _exec(pack, config_path, rest)
     if sub == "run":
-        task, params, flags = _parse_run_args(rest)
+        try:
+            task, params, flags = parse_run_args(rest)
+        except ArgError as exc:
+            print(f"[{_manifest(pack).COMMAND}] {exc.message}")
+            return False, exc.payload()
         if not task:
             print(f"[{_manifest(pack).COMMAND}] informe a tarefa")
             return False, {"error": "tarefa ausente"}

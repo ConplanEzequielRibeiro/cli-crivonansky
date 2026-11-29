@@ -429,6 +429,26 @@ def test_dry_run_does_not_execute(tmp_path, fakes):
     assert fakes["/meu-eco"].calls == []
 
 
+def test_dry_run_delegates_to_tasks_that_declare_it(tmp_path):
+    artifact = tmp_path / "ws" / "knowledge" / "skeleton" / "project.json"
+    artifact.parent.mkdir(parents=True)
+    artifact.write_text("{}", encoding="utf-8")
+
+    engine = HarnessEngine(
+        config=_config(tmp_path),
+        interactive=True,
+        dry_run=True,
+        yes=True,
+        pack="harness_clean",
+    )
+
+    text, status = engine.handle_block(_block("clean:artifacts"), yes_allowed=True)
+
+    assert status == "success"
+    assert artifact.is_file()
+    assert "seriam removidas" in text
+
+
 def test_help_flag_is_intercepted_by_the_executor(tmp_path, fakes):
     text, status = _engine(tmp_path).handle_block(_block("cli:run", command="/meu-eco --help"))
 

@@ -110,7 +110,7 @@ def looks_like_path(value: str | None) -> bool:
 
 
 def as_bool(value, default: bool = False) -> bool:
-    """Aceita bool do YAML e as formas textuais vindas de --param/CLI."""
+    """Aceita bool do YAML e as formas textuais vindas de --flag/CLI."""
     if value is None:
         return default
     if isinstance(value, bool):

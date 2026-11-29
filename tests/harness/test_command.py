@@ -5,6 +5,8 @@ import sys
 from types import SimpleNamespace
 
 from commands.harness import HarnessCommand
+from commands.complements.harness_core import cli
+from commands.complements.harness_core.args import parse_run_args
 from commands.complements.harness_core.task_types import TaskResult
 
 
@@ -82,9 +84,7 @@ def test_db_context_reports_missing_catalog(tmp_path):
 
 
 def test_parse_run_args_accepts_no_clipboard():
-    task, params, flags = HarnessCommand()._parse_run_args(
-        ["code:skeleton", "--no-clipboard"]
-    )
+    task, params, flags = parse_run_args(["code:skeleton", "--no-clipboard"])
 
     assert task == "code:skeleton"
     assert params == {}
@@ -105,7 +105,7 @@ def test_single_no_clipboard_uses_stdout_sink(monkeypatch):
         "commands.complements.harness_core.engine.HarnessEngine", FakeEngine
     )
 
-    ok, _data = HarnessCommand()._single(None, "code:skeleton", {}, no_clipboard=True)
+    ok, _data = cli._single("harness", None, "code:skeleton", {}, no_clipboard=True)
 
     assert ok is True
     assert captured["sinks"] == ["stdout"]
@@ -125,7 +125,7 @@ def test_single_keeps_config_sinks_by_default(monkeypatch):
         "commands.complements.harness_core.engine.HarnessEngine", FakeEngine
     )
 
-    HarnessCommand()._single(None, "code:skeleton", {})
+    cli._single("harness", None, "code:skeleton", {})
 
     assert captured["sinks"] is None
 
@@ -148,7 +148,7 @@ def test_ask_no_clipboard_does_not_copy(monkeypatch, tmp_path):
     monkeypatch.setitem(sys.modules, "pyperclip", Boom)
 
     ok, data = HarnessCommand()._ask(
-        None, ["pergunta?", "--context", " ", "--no-clipboard"]
+        None, ["--question", "pergunta?", "--context", " ", "--no-clipboard"]
     )
 
     assert ok is True
