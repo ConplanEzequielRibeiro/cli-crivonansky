@@ -1,6 +1,6 @@
 # Harness como pack — plano de promoção ao contrato dos packs
 
-Status: em execução
+Status: concluído na F3 (F1–F3); F4/F5 permanecem opcionais
 Branch: `feat/harness-split`
 Substitui: decisão **D1** de `docs/plano-packs.md` (§8)
 
@@ -103,9 +103,9 @@ Contrato resultante para cada pack:
 - Critério: mesmos 8 nomes, 41 tarefas, `harness tasks` com as mesmas contagens, `/help` inalterado em nomes.
 
 ### F3 — Guardas e documentação
-- [ ] Testes de layout: nenhum `commands/harness*.py`, 8 packs descobertos, `run` passthrough.
-- [ ] `AGENTS.md`, `README.md` e `commands/complements/harness/README.md` atualizados.
-- [ ] D1 marcada como substituída neste documento.
+- [x] Testes de layout: nenhum `commands/harness*.py`, 8 packs descobertos, `run` passthrough.
+- [x] `AGENTS.md`, `README.md` e `commands/complements/harness/README.md` atualizados.
+- [x] D1 marcada como substituída em `docs/plano-packs.md`.
 - Critério: `pytest tests -q` verde + smoke `/help`, `/harness-exec --help`.
 
 ### F4 — Opcional: colapsar 8 → 1 `/harness`
@@ -144,10 +144,24 @@ Fixture, vendor, workspace e `install.ps1` permanecem: são dados do pack, como 
 
 ## 6. Aceitação final
 
-- [ ] `python -m pytest tests -q` verde.
-- [ ] `discover()` devolve exatamente 8 packs do harness.
-- [ ] `commands/` sem `harness*.py` soltos (exceto `help.py`).
-- [ ] `/harness tasks` = 23 (21 do pack + 2 de core); `/harness-exec tasks` = 7.
-- [ ] `/harness run <tarefa>` inalterado; `--help` por subcomando.
-- [ ] `harness install --check-only` funciona sem PyYAML no host.
-- [ ] `mcp_server._command_for` continua roteando para o comando dono.
+- [x] `python -m pytest tests -q` verde (597 testes).
+- [x] `discover()` devolve exatamente 8 packs do harness.
+- [x] `commands/` sem `harness*.py` soltos (exceto `help.py`).
+- [x] `/harness tasks` = 23 (21 do pack + 2 de core); `/harness-exec tasks` = 7.
+- [x] `/harness run <tarefa>` inalterado; `--help` por subcomando.
+- [x] `harness install --check-only` funciona sem PyYAML no host.
+- [x] `mcp_server._command_for` continua roteando para o comando dono.
+
+---
+
+## 7. Execução
+
+| Fase | Commit | Resumo |
+|---|---|---|
+| F0 | `docs(harness): plano de promocao a pack` | Diagnóstico, decisões e fases |
+| F1 | `feat(packs): subcomando passthrough` | `SubCommand.passthrough` + validação + testes |
+| F2 | `refactor(harness): 8 comandos viram packs do registry` | Manifestos, handlers, `commands.py`, `packs.py` via `discover()`; remoção dos comandos soltos |
+| F3 | `test(harness): guardas e docs da promocao a pack` | Testes de layout, AGENTS/READMEs e D1 substituída |
+
+F4 (colapsar 8→1) e F5 (config/deps) **não executadas** — ficam registradas como
+próximos passos opcionais, na ordem config antes de deps.

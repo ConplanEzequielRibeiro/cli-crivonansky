@@ -10,7 +10,7 @@ Execução: shell, Python, Docker, git e logs
 /harness-exec tasks
 /harness-exec runs [--last N]
 /harness-exec prompt
-/harness-exec env:check
+/harness-exec env-check
 /harness-exec run <tarefa> [--chave valor ...] [--yes] [--dry-run]
 /harness-exec exec --clip | --file F | --stdin [--yes] [--dry-run]
 ```

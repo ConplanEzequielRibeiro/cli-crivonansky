@@ -370,9 +370,12 @@ Cada onda = 1 PR. Nada avança sem `pytest` verde e smoke test manual.
 
 ## 8. Decisões (fechadas)
 
-- **D1 — Harness:** manter os 8 comandos (`/harness` + `/harness-*`). Eles já são packs
-  sobre `harness_core`; colapsar mexeria em `packs.owner_of`/`pack_command`, no MCP,
-  em `policy.llm_denied_tasks` e em ~15 testes, sem ganho de portabilidade.
+- **D1 — Harness:** ~~manter os 8 comandos (`/harness` + `/harness-*`) como comandos soltos.~~
+  **Substituída por `docs/plano-harness-pack.md`:** os 8 nomes continuam, mas agora são
+  packs em `commands/packs/harness*/`, descobertos por `core.packs.registry.discover()`.
+  A preocupação original (mexer em `owner_of`/MCP/policy/testes) foi resolvida mantendo
+  os nomes e trocando o mapa de donos para o registry, com o catálogo e a política
+  intactos.
 - **D2 — Nomes dos packs:** `desktop` e `dev`, como na tabela da §4.
 - **D3 — Aliases:** removidos. O dono dispensou a janela de compatibilidade após
   migrar o `runfile.local.py`; `/help`, TUI e API listam apenas os packs. A infra

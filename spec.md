@@ -29,10 +29,11 @@ Criar um framework de CLI em Python com as seguintes capacidades:
 - Injeção de dependências via contexto
 - Interface semi-gráfica (TUI) baseada em Textual
 
-> **Estado atual (pós-packs):** os comandos de domínio são *packs* (`/docker`, `/db`,
-> `/web`, `/dev`, `/llm`, `/desktop`) descobertos em `commands/packs/*/pack.py`;
-> `commands/*.py` ficou restrito a `/help` e aos 8 comandos do harness. Detalhes em
-> [`docs/plano-packs.md`](docs/plano-packs.md).
+> **Estado atual (pós-packs):** todos os comandos de domínio são *packs* (`/docker`,
+> `/db`, `/web`, `/dev`, `/llm`, `/desktop` e `/harness*`) descobertos em
+> `commands/packs/*/pack.py`; em `commands/*.py` sobrou apenas `/help`. Detalhes em
+> [`docs/plano-packs.md`](docs/plano-packs.md) e
+> [`docs/plano-harness-pack.md`](docs/plano-harness-pack.md).
 
 ### Motivação
 
@@ -92,8 +93,8 @@ crivonansky/
 │   ├── loader.py      # Carga dinâmica (plugins + packs)
 │   ├── packs/         # Infra dos packs (manifest, dispatch, registry, config, helpers)
 │   └── bootstrap.py   # build_executor() — wiring comum (TUI/API)
-├── commands/          # /help e os 8 comandos do harness
-│   ├── packs/         # Um comando por domínio (docker, db, web, dev, llm, desktop)
+├── commands/          # /help (único comando solto)
+│   ├── packs/         # Um comando por domínio (docker, db, web, dev, llm, desktop, harness*)
 │   └── complements/   # Dependências internas dos comandos
 ├── crivonansky.json   # Estrutura da config (versionada)
 ├── crivonansky.local.json # Dados da máquina (gitignored)
@@ -363,7 +364,8 @@ def run(pack, args):
   comando por pack; os handlers são importados só quando o subcomando roda
 - O handler recebe `(pack, args)` e devolve `(sucesso: bool, dados: dict | None)`
 - `pack.context` dá acesso ao registry/executor (ex.: `cmd()` do task runner)
-- O loader antigo (classe `Command` em `commands/`) continua valendo para o harness
+- O loader antigo (`Command` em `commands/`) fica restrito ao `/help`; packs com
+  catálogo dinâmico declaram `SubCommand(passthrough=True)` e recebem a `argv` crua
 
 ### ▶️ Uso
 

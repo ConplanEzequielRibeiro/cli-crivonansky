@@ -10,7 +10,7 @@ Limpeza: artefatos regeráveis e execuções antigas
 /harness-clean tasks
 /harness-clean runs [--last N]
 /harness-clean prompt
-/harness-clean env:check
+/harness-clean env-check
 /harness-clean run <tarefa> [--chave valor ...] [--yes] [--dry-run]
 /harness-clean exec --clip | --file F | --stdin [--yes] [--dry-run]
 ```

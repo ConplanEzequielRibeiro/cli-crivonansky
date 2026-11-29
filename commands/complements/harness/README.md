@@ -1,4 +1,4 @@
-# Harness — plugin autocontido do Crivonansky
+# Harness — plugin com runtime próprio e entrada como pack
 
 Ponto de entrada único do harness de desenvolvimento assistido para o sistema legado
 (PHP/MySQL/JS). Recebe blocos `crivonansky` (colados do LLM), executa tarefas do catálogo
@@ -70,24 +70,36 @@ Para adicionar uma linguagem: registre extensão/kinds em `profiles.py`
 ## Estrutura
 
 ```text
-commands/complements/
-├── harness/                     # pack de mapeamento + lifecycle/workspace/fixture
-│   ├── install.ps1              # instalador (venv + config; RAG opcional)
-│   ├── requirements.txt         # deps Python do plugin
-│   ├── harness.example.yaml     # template da configuração
-│   ├── fixture/exemplo-locadora/# fixture RotaCar (versionada)
-│   ├── workspace/               # harness.yaml + knowledge/ + runs/ (gitignored)
-│   ├── vendor/                  # local-rag-system (gitignored, só com --with-rag)
-│   └── .venv/                   # deps do plugin (gitignored)
-└── harness_core/                # contrato, engine, política, config, runs, redact,
-                                 # paths e packs.py (compartilhado pelos packs)
+commands/
+├── packs/
+│   ├── harness/                 # entrada /harness (pack.py + handlers/)
+│   └── harness_*/               # /harness-exec|patch|validate|state|watch|clean|cli
+└── complements/
+    ├── harness/                 # biblioteca de mapeamento + lifecycle/workspace/fixture
+    │   ├── install.ps1          # instalador (venv + config; RAG opcional)
+    │   ├── requirements.txt     # deps Python do plugin
+    │   ├── harness.example.yaml # template da configuração
+    │   ├── fixture/exemplo-locadora/  # fixture RotaCar (versionada)
+    │   ├── workspace/           # harness.yaml + knowledge/ + runs/ (gitignored)
+    │   ├── vendor/              # local-rag-system (gitignored, só com --with-rag)
+    │   └── .venv/               # deps do plugin (gitignored)
+    ├── harness_*/               # handlers de cada capacidade (tasks/, watch.py...)
+    └── harness_core/            # contrato, engine, política, config, runs, redact,
+                                 # commands.py, pack_manifest.py e packs.py
 ```
+
+Cada comando é um pack descoberto por `core.packs.registry.discover()`: o `pack.py` expõe
+um `HarnessPackManifest` (subclasse de `PackManifest`) com `NAME`, `TASKS`,
+`DEFAULT_LLM_DENIED`, `LOAD_TASKS` e `PROMPT_EXTRA`. O `run` usa
+`SubCommand(passthrough=True)` porque o catálogo de 41 tarefas é dinâmico; lifecycle,
+`exec`, `ask`, `tasks`, `runs`, `prompt` e `env-check` têm schema tipado. O
+`harness_core/packs.py` resolve o dono de cada tarefa via `discover()`, sem importar
+handlers.
 
 O `install.ps1` cria o venv do plugin, instala `requirements.txt` e gera
 `workspace/harness.yaml` com caminhos absolutos. O `harness_core/bootstrap.py` adiciona
 o site-packages do plugin ao `sys.path` do crivonansky quando o venv do host não tem as
-dependências. Os shims antigos foram removidos na D6; imports usam `harness_core` ou o
-pack dono diretamente.
+dependências.
 
 > **Módulos do plugin não podem ter nome de módulo da stdlib.** O plugin já teve um
 > `types.py`, que sombreava o `types` da biblioteca padrão quando a pasta do harness
@@ -164,10 +176,15 @@ só sobe com `--rag`; sem Docker, use `--no-docker` (no-op sem `--rag`).
 /harness tasks
 /harness runs [--last N]
 /harness hooks install|uninstall|status
-/harness env:check
+/harness env-check
 ```
 
 Opção global: `--config CAMINHO` (ou a variável `HARNESS_CONFIG`).
+
+Os packs de capacidade repetem o mesmo contrato (`run`, `exec`, `tasks`, `runs`,
+`prompt`, `env-check`) e acrescentam atalhos: `/harness-state save|load|list`,
+`/harness-watch clip|downloads`, `/harness-clean artifacts|runs|history`,
+`/harness-patch apply` e `/harness-cli list`.
 
 ### `exec`
 
@@ -208,7 +225,7 @@ intent e descrição, mais a lista de tarefas negadas a blocos do LLM (`policy` 
 no prompt automaticamente. A saída segue o mesmo pipeline das demais tarefas (bloco
 `crivonansky-result` impresso e copiado para o clipboard; `--no-clipboard` desliga a cópia).
 
-### `tasks` / `runs` / `hooks` / `env:check`
+### `tasks` / `runs` / `hooks` / `env-check`
 
 - `tasks`: lista `tarefa`, `intent` (`read`/`write`) e descrição.
 - `runs --last N`: lista as últimas execuções de `workspace/runs/runs.jsonl`.
@@ -312,8 +329,8 @@ workspace/knowledge/
 ## Donos das tarefas (packs)
 
 Cada tarefa tem um único dono; o comando correspondente é o que a executa. Os
-manifestos ficam em `commands/complements/<pack>/pack.py` e `harness/packs.py` resolve
-o dono sem importar handlers.
+manifestos ficam em `commands/packs/<pack>/pack.py` e `harness_core/packs.py` resolve
+o dono via `discover()`, sem importar handlers.
 
 | Pack | Comando | Tarefas |
 |---|---|---|

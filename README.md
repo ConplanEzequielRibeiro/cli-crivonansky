@@ -98,7 +98,7 @@ Opções: `--host` (default `127.0.0.1`), `--port` (default `8000`), `--reload` 
 | `/web` | Páginas web em Markdown: `convert --site <url>` e `capture` (`start`, `capture`, `stop`) |
 | `/dev` | Tasks do runfile (`run`, `watch`, `list`, `init`), `git` e scaffold de packs (`plugin`) |
 | `/llm` | Envia um prompt para um LLM via API do [CapoeiraHost](https://github.com/ezequielrribeiro/capoeira-host) (`send --prompt`) |
-| `/harness` | Harness de desenvolvimento assistido (plugin autocontido). Subcomandos: `install`, `start`, `stop`, `prepare`, `preprocess`, `run`, `exec`, `tasks`, `env:check` |
+| `/harness` | Harness de desenvolvimento assistido. Mapeamento (`code:*`, `db:*`, `docs:*`, `rag:*`, `audit:*`, `graph:*`), ciclo de vida (`install`, `start`, `prepare`) e contexto (`ask`, `run`, `exec`). As capacidades são packs separados: `/harness-exec`, `/harness-patch`, `/harness-validate`, `/harness-state`, `/harness-watch`, `/harness-clean` e `/harness-cli` |
 | `/harness-cli` | Executa comandos da CLI por bloco `crivonansky` (`cli:run`), com classificação, confirmação e redact. Subcomandos: `run`, `list`, `exec`, `tasks` |
 
 ### Packs de domínio
@@ -162,29 +162,34 @@ removidos; use a forma `/docker ...`.
 
 ### Harness (`/harness`)
 
-O comando `/harness` é um plugin autocontido em
-`commands/complements/harness/`. Ele instala e opera o harness de desenvolvimento
-assistido, com venv, dependências, fixture, workspace e configuração próprios.
+O `/harness` é o pack de mapeamento do harness de desenvolvimento assistido. A biblioteca
+e o runtime ficam em `commands/complements/harness{,_core}/` (venv, dependências, fixture,
+workspace e `harness.yaml` próprios); a porta de entrada é `commands/packs/harness/`, e as
+capacidades são packs separados em `commands/packs/harness*/`.
 
 Quando chamado com argumentos, executa o subcomando e sai com exit code (sem abrir a
 TUI). Sem argumentos, abre a TUI normalmente.
 
 | Subcomando | Uso | O que faz |
 |---|---|---|
-| `install` | `install [--force] [--skip-docker] [--check-only]` | Valida pré-requisitos, clona `vendor/`, cria os venvs e gera `workspace/harness.yaml` |
-| `start` | `start [--no-rag] [--no-docker]` | Sobe a fixture MySQL/PHP e a API do RAG (`--no-docker` sobe só o RAG) |
-| `stop` | `stop [--purge]` | Para o RAG e a fixture (`--purge` remove o volume) |
-| `prepare` | `prepare [--full] [--no-rag]` | Executa `db:snapshot`, `db:links`, `docs:import`, `code:preprocess`, `rag:sync` |
-| `preprocess` | `preprocess [--sync] [--full] [--no-codeknow] [--no-wiki]` | Copia o legado e roda o codeknow |
-| `config` | `config` | Mostra plugin, config, workspace, vendor, fixture e venv |
+| `install` | `install [--force] [--skip-docker] [--check-only] [--python CAMINHO] [--with-rag]` | Valida pré-requisitos, clona `vendor/`, cria os venvs e gera `workspace/harness.yaml` |
+| `start` | `start [--rag] [--no-docker]` | Sobe a fixture MySQL/PHP e, com `--rag`, a API do RAG |
+| `stop` | `stop [--purge]` | Para a fixture e o RAG (`--purge` remove o volume) |
+| `prepare` | `prepare [--full] [--sync] [--rag] [--no-docker]` | Executa `db:snapshot` → `code:skeleton` → `db:links` → `docs:import` |
+| `preprocess` | `preprocess [--sync] [--full] [--no-codeknow] [--no-wiki]` | Alias de `code:skeleton` (compatibilidade) |
+| `config` | `config` | Mostra plugin, config, workspace, vendor, fixture, venv e perfil de stack |
 | `exec` | `exec --clip \| --file F \| --stdin [--yes] [--dry-run]` | Executa blocos `crivonansky` |
 | `run` | `run <task> [--chave valor ...] [--yes] [--dry-run]` | Executa uma tarefa do catálogo |
-| `ask` | `ask "pergunta" [--context rag,code,db]` | Monta prompt com contexto e copia para o clipboard |
-| `prompt` | `prompt` | Copia o prompt de instrução do LLM |
+| `ask` | `ask --question "pergunta" [--context map,db,code,docs,rag,skeleton] [--budget TOKENS]` | Monta prompt com contexto e copia para o clipboard |
+| `prompt` | `prompt [--no-clipboard]` | Copia o prompt de instrução do LLM |
 | `tasks` | `tasks` | Lista o catálogo de tarefas |
 | `runs` | `runs [--last N]` | Lista o histórico de execuções |
 | `hooks` | `hooks install\|uninstall\|status` | Gerencia hooks `post-commit`/`post-merge` |
-| `env:check` | `env:check` | Diagnostica git, Docker, codeknow e RAG |
+| `env-check` | `env-check` | Diagnostica git, Docker, workspace e RAG |
+
+Todos aceitam `--config CAMINHO`. Tarefas de estado, monitores, limpeza e CLI ficam nos
+packs próprios (`/harness-state`, `/harness-watch`, `/harness-clean`, `/harness-cli`),
+que também aceitam `run`, `exec`, `tasks`, `runs`, `prompt` e `env-check`.
 
 Opções globais e ambiente:
 
@@ -205,11 +210,11 @@ python crivonansky.py harness stop --purge
 # uso do contrato
 python crivonansky.py harness run db:schema --table tb_veiculos
 python crivonansky.py harness exec --clip
-python crivonansky.py harness ask "como funciona o aluguel?" --context rag,code
+python crivonansky.py harness ask --question "como funciona o aluguel?" --context rag,code
 
 # diagnóstico
 python crivonansky.py harness config
-python crivonansky.py harness env:check
+python crivonansky.py harness env-check
 ```
 
 Tarefas de leitura rodam direto; tarefas de escrita pedem confirmação `y/N`. O `--yes`
@@ -292,9 +297,9 @@ crivonansky/
 │       └── api.py         # API pública (task, src, dest, cmd)
 ├── commands/              # Comandos
 │   ├── help.py
-│   ├── harness.py         # Comando /harness
-│   ├── harness_*.py       # Packs do harness (D1: mantidos como comandos)
 │   └── packs/             # Um comando por domínio
+│       ├── harness/       # /harness (mapeamento, lifecycle, ask)
+│       ├── harness_*/     # /harness-exec|patch|validate|state|watch|clean|cli
 │       ├── desktop/       # /desktop apps|task|metrics
 │       ├── docker/        # /docker env|exec|shell|logs
 │       ├── db/            # /db tools

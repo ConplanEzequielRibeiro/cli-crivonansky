@@ -28,20 +28,21 @@
 | `/web` | `commands/packs/web/pack.py` | Páginas web em Markdown: `convert --site <url>` e `capture start\|capture\|stop`. Handlers em `handlers/` |
 | `/dev` | `commands/packs/dev/pack.py` | Tasks do runfile (`run`, `watch`, `list`, `init`), `git` e scaffold de packs (`plugin`) |
 | `/llm` | `commands/packs/llm/pack.py` | Envia prompt para o CapoeiraHost (`send --prompt`) |
-| `/harness` | `commands/harness.py` | Mapeamento: `code:*`, `db:*`, `docs:*`, `rag:*`, `code:brief`, `knowledge:verify`, `audit:*`, `graph:*` + lifecycle/ask/hooks. Usa `harness/` e `harness_core/` |
-| `/harness-exec` | `commands/harness_exec.py` | Harness · execução (`shell:run`, `py:run`, `docker:exec`, `logs:tail`, `git:run`) |
-| `/harness-patch` | `commands/harness_patch.py` | Harness · patch (`patch:apply`) com encoding/CRLF/BOM |
-| `/harness-validate` | `commands/harness_validate.py` | Harness · validação (`test:run`, `verify`, `lint`) |
-| `/harness-state` | `commands/harness_state.py` | Harness · estado (`state:save/load/list`) em `workspace/state` |
-| `/harness-watch` | `commands/harness_watch.py` | Harness · monitores (`watch:clip`, `watch:downloads`) |
-| `/harness-clean` | `commands/harness_clean.py` | Harness · limpeza (`clean:artifacts`, `clean:runs`) |
-| `/harness-cli` | `commands/harness_cli.py` | Harness · CLI (`cli:run`, `cli:list`): runs CLI commands through the harness pipeline (policy, y/N, redact). Pack in `commands/complements/harness_cli/` (`classify.py`, `tasks/cli.py`) |
+| `/harness` | `commands/packs/harness/pack.py` | Mapeamento: `code:*`, `db:*`, `docs:*`, `rag:*`, `code:brief`, `knowledge:verify`, `audit:*`, `graph:*` + lifecycle/ask/hooks. Handlers em `handlers/`; biblioteca em `commands/complements/harness{,_core}/` |
+| `/harness-exec` | `commands/packs/harness_exec/pack.py` | Harness · execução (`shell:run`, `py:run`, `docker:exec`, `logs:tail`, `git:run`) |
+| `/harness-patch` | `commands/packs/harness_patch/pack.py` | Harness · patch (`patch:apply`) com encoding/CRLF/BOM |
+| `/harness-validate` | `commands/packs/harness_validate/pack.py` | Harness · validação (`test:run`, `verify`, `lint`) |
+| `/harness-state` | `commands/packs/harness_state/pack.py` | Harness · estado (`state:save/load/list`) em `workspace/state` |
+| `/harness-watch` | `commands/packs/harness_watch/pack.py` | Harness · monitores (`watch:clip`, `watch:downloads`) |
+| `/harness-clean` | `commands/packs/harness_clean/pack.py` | Harness · limpeza (`clean:artifacts`, `clean:runs`) |
+| `/harness-cli` | `commands/packs/harness_cli/pack.py` | Harness · CLI (`cli:run`, `cli:list`): runs CLI commands through the harness pipeline (policy, y/N, redact). Classificação em `commands/complements/harness_cli/` (`classify.py`, `tasks/cli.py`) |
 
 ## Harness plugin (`/harness`)
 
-The harness is a self-contained plugin under `commands/complements/harness/`. It owns its
-own `.venv/`, `vendor/` (optional clone of `local-rag-system`), `workspace/`
-(`harness.yaml`, `knowledge/`, `runs/`) and `fixture/exemplo-locadora/`.
+The harness keeps a self-contained runtime under `commands/complements/harness/` (its
+own `.venv/`, `vendor/` — optional clone of `local-rag-system` —, `workspace/` with
+`harness.yaml`, `knowledge/`, `runs/`, and `fixture/exemplo-locadora/`). The 8 entry
+points are regular packs in `commands/packs/harness*/`.
 
 Code navigation is **JIT** (`code:search`/`read`/`outline`/`symbol` over a light
 `skeleton/project.json`); source code is not vectorized. The RAG is optional and covers
@@ -50,24 +51,29 @@ only the semantic layer (manuals, tickets, db schema and `db:links` output).
 | File | Responsibility |
 |---|---|
 | `mcp_server.py` (raiz) | Servidor MCP stdio (só stdlib) que expõe `harness tasks/run/exec/ask` ao OpenCode; chama o CLI com `--no-clipboard` e bloqueia escrita sem `CRIVONANSKY_ALLOW_WRITE=1` |
-| `commands/harness.py` | `/harness` command: parses subcommands and delegates lifecycle ops to `ops.py`; contract subcommands import the plugin lazily |
+| `commands/packs/harness/pack.py` + `handlers/` | Entrada do `/harness`: `HarnessPackManifest`, lifecycle, `ask`, `hooks`, atalhos e subcomandos comuns |
+| `commands/packs/harness*/pack.py` | Manifesto de cada pack de capacidade (`HarnessPackManifest`, `TASKS`, `DEFAULT_LLM_DENIED`, `LOAD_TASKS`, `PROMPT_EXTRA`) |
+| `commands/complements/harness_core/pack_manifest.py` | `HarnessPackManifest`, opções comuns e `capability_subs()` (só constantes, sem PyYAML) |
+| `commands/complements/harness_core/commands.py` | Implementação de `run`/`exec`/`tasks`/`runs`/`prompt`/`env-check`, sem despacho |
+| `commands/complements/harness_core/cli.py` | Fachada de compatibilidade: `execute()` delega ao `PackCommand` |
+| `commands/complements/harness_core/packs.py` | Descoberta via `core.packs.registry.discover()` e mapa `tarefa -> pack` |
 | `commands/complements/harness/ops.py` | `install`, `start`, `stop`, `prepare`, `preprocess`, `config` |
 | `commands/complements/harness/install.ps1` | Installs the plugin: creates the venv, installs requirements, generates `workspace/harness.yaml`; `-WithRag` also clones/installs the RAG |
-| `commands/complements/harness/bootstrap.py` | Adds the plugin `.venv` site-packages to `sys.path` when the host venv lacks PyYAML/pyperclip/sqlglot |
-| `commands/complements/harness/config.py` | Loads `harness.yaml` (precedence: `--config` → `HARNESS_CONFIG` → `workspace/harness.yaml`) and resolves relative paths |
-| `commands/complements/harness/engine.py`, `contract.py`, `policy.py`, `formatter.py`, `sinks.py`, `runs.py` | Contract execution, policy, result envelope, sinks and run history |
-| `commands/complements/harness/task_types.py` | `TaskResult`/`TaskContext`/`TaskSpec` (nunca nomear de `types.py`) |
-| `commands/complements/harness/progress.py` | Progresso ao vivo das tarefas longas (sink da TUI, stderr, log) |
+| `commands/complements/harness_core/bootstrap.py` | Adds the plugin `.venv` site-packages to `sys.path` when the host venv lacks PyYAML/pyperclip/sqlglot |
+| `commands/complements/harness_core/config.py` | Loads `harness.yaml` (precedence: `--config` → `HARNESS_CONFIG` → `workspace/harness.yaml`) and resolves relative paths |
+| `commands/complements/harness_core/engine.py`, `contract.py`, `policy.py`, `formatter.py`, `sinks.py`, `runs.py` | Contract execution, policy, result envelope, sinks and run history |
+| `commands/complements/harness_core/task_types.py` | `TaskResult`/`TaskContext`/`TaskSpec` (nunca nomear de `types.py`) |
+| `commands/complements/harness_core/progress.py` | Progresso ao vivo das tarefas longas (sink da TUI, stderr, log) |
 | `commands/complements/harness/filters.py` | Recorte compartilhado de diretórios/arquivos do repositório legado |
 | `commands/complements/harness/profiles.py` | Perfis de stack (`legacy.stack`): extensões, linguagens, imports e dialeto SQL |
 | `commands/complements/harness/astsym.py` | Símbolos (ast-grep + fallback regex/chaves) para o esqueleto e o `db:links` |
-| `commands/complements/harness/redact.py` | Sanitização de saída (LGPD/segredos) aplicada a `exec`, `ask` e `context:pack` |
-| `commands/complements/harness/patching.py` | Aplicação de diff preservando encoding/CRLF/BOM (usado por `patch:apply`) |
-| `commands/complements/harness/state.py` | Contrato do bloco `crivonansky-state` e prompt de retomada |
-| `commands/complements/harness/watch.py` | Lógica dos monitores de clipboard/downloads (sem loop) |
+| `commands/complements/harness_core/redact.py` | Sanitização de saída (LGPD/segredos) aplicada a `exec`, `ask` e `context:pack` |
+| `commands/complements/harness_patch/patching.py` | Aplicação de diff preservando encoding/CRLF/BOM (usado por `patch:apply`) |
+| `commands/complements/harness_core/state_contract.py` | Contrato do bloco `crivonansky-state` e prompt de retomada |
+| `commands/complements/harness_watch/watch.py` | Lógica dos monitores de clipboard/downloads (sem loop) |
 | `commands/complements/harness/asking.py` | Montagem do `ask`: mapa e orçamento de tokens |
-| `commands/complements/harness/tasks/` | Task catalog (`code:*`, `db:*`, `rag:*`, `docs:import`, `git:run`, `shell:run`, `docker:exec`, etc.) |
-| `commands/complements/harness/packs.py` | Registro leve dos packs (`owner_of`, `owner_map`, sem importar handlers) |
+| `commands/complements/harness/tasks/` | Catálogo do pack de mapeamento (`code:*`, `db:*`, `rag:*`, `docs:import`, ...) |
+| `commands/complements/harness_*/tasks/` | Handlers de cada pack de capacidade (execução, patch, validação, estado, monitores, limpeza, CLI) |
 | `commands/complements/harness/manifest.py` | Manifesto de frescor (`knowledge/manifest.json`) e `knowledge:verify` |
 | `commands/complements/harness/graphdb.py` | Store SQLite (`graph.sqlite`), cache incremental e consultas de impacto |
 | `commands/complements/harness/briefing.py` | Montagem do `code:brief` (âncora, impacto, budget, omissões) |
@@ -75,7 +81,6 @@ only the semantic layer (manuals, tickets, db schema and `db:links` output).
 | `commands/complements/harness/evals.py` | 5 tarefas-ouro e métricas do brief (`runs/evals/`) |
 | `commands/complements/harness/scripts/` | `eval_brief.py` (M5) e `benchmark.py` (X.2) |
 | `commands/complements/harness_core/` | Infra compartilhada: contrato, engine, política, config, runs, redact, `paths.py` e `packs.py` |
-| `commands/complements/harness*/pack.py` | Manifesto do pack (`TASKS`, `SHORTCUTS`, `DEFAULT_LLM_DENIED`, `load_tasks`) |
 
 Lifecycle subcommands:
 
@@ -94,10 +99,10 @@ Contract subcommands:
 /harness exec --clip | --file F | --stdin [--yes] [--dry-run]
 /harness run <task> [--chave valor ...] [--yes] [--dry-run]
 /harness ask --question "pergunta" [--context map,db,code,docs,rag,skeleton] [--budget TOKENS]
-/harness state save --clip | list | load [--last | --name NOME]
-/harness watch clip [--stop] | watch downloads [--path P] [--stop]
-/harness clean artifacts [--scope ...] | clean runs [--days N] [--keep N]
-/harness prompt | tasks | runs [--last N] | env:check
+/harness-state save | load [--last | --name NOME] | list
+/harness-watch clip [--stop] | downloads [--path P] [--stop]
+/harness-clean artifacts [--scope ...] | runs [--days N] [--keep N] | history
+/harness prompt | tasks | runs [--last N] | env-check
 /harness hooks install|uninstall|status
 ```
 
@@ -141,8 +146,9 @@ Notes:
   pack's `DEFAULT_LLM_DENIED`; `llm_allowed_tasks` still wins over both.
 - `clean:artifacts`/`clean:runs` remove regenerable artifacts and old runs; they never
   touch `knowledge/notes` legado, `state/` or `harness.yaml`, and honor `--dry-run`.
-- `commands/harness.py` must remain importable **without** PyYAML/sqlglot so that
-  `/harness install` works on a bare host venv. Keep heavy imports inside methods.
+- `commands/packs/harness*/pack.py` e `commands/complements/harness_core/pack_manifest.py`
+  must remain importable **without** PyYAML/sqlglot: `discover()` os importa no boot.
+  So that `/harness install` works on a bare host venv, keep heavy imports inside methods.
 - Do not add harness runtime deps (PyYAML, pyperclip, sqlglot) to the root
   `requirements.txt`; they belong to `commands/complements/harness/requirements.txt`.
 - **Never name a harness module after a stdlib module.** The plugin had a `types.py`
@@ -241,13 +247,13 @@ def rebuild():
 
 - **Plugin naming**: kebab-case for command name (`name = "my-command"`), snake_case for filename (`my_command.py`), PascalCase + `Command` suffix for class (`MyCommandCommand`).
 - **Plugin discovery**: any `.py` in `commands/` with a class inheriting `Command` (not `Command` itself) is auto-loaded. Subdirs like `commands/complements/` are NOT auto-discovered; `commands/packs/*/pack.py` is discovered separately by `core/packs/registry.py`.
-- **New commands are packs, not loose plugins**: `commands/*.py` is frozen (only `help.py` and the `harness*` commands, decision D1, live there). Create `commands/packs/<nome>/{pack.py,handlers/*.py}`; `pack.py` exposes `PACK = PackManifest(...)` and handlers implement `def run(pack, args) -> (bool, dict | None)`.
+- **New commands are packs, not loose plugins**: `commands/*.py` is frozen (`help.py` is the only loose plugin). Create `commands/packs/<nome>/{pack.py,handlers/*.py}`; `pack.py` exposes `PACK = PackManifest(...)` and handlers implement `def run(pack, args) -> (bool, dict | None)`. The harness follows the same rule: its 8 commands are packs in `commands/packs/harness*/`, with the library in `commands/complements/harness{,_core}/`.
 - **Pack attributes**: `owns_help = True` makes the dispatcher own `--help` (per-subcommand help). Old command names were **removed** (no alias window): scripts and runfiles must use the pack form (`/docker env`, `/dev run`, `/desktop apps`).
 - **Config files**: packs read the single `crivonansky.json` via `core/packs/config.py` (env `CRIVONANSKY_CONFIG`, overlay `crivonansky.local.json`, gitignored). There is no legacy fallback: `docker.environments`, `desktop.workspaces`, `desktop.metrics_file` and `desktop.apps` live only there.
 - **`--help` / `-h`**: intercepted by `CommandExecutor` before `execute()` unless `command.owns_help` is true (packs handle it themselves). Plugins override `help_text` class attribute to customize.
 - **`execute` return contract**: every `execute(args)` must `return (sucesso: bool, dados: dict | None)`. `True` = success, `False` = failure; `dados` is an optional dict with developer-defined info. No code path may return `None` (the executor defensively treats `None` as `(True, None)`). The executor stores the tuple in `executor.last_result` for programmatic use.
-- **Parameters**: every parameter is named (`--option value` or `--option=value`); the only positional token is the action/verb (`env start`, `task report`) or the harness task. Kebab-case on the command line, snake_case in the dict. Booleans accept `--flag`, `--no-flag` and `--flag=false`. `--option=value` is required when the value starts with `--`. Schema in `SubCommand.options`/`actions`; validation and typed coercion in `core/packs/args.py`. Harness task parameters are declared in `TaskSpec.required`/`optional` and parsed by `commands/complements/harness_core/args.py`.
-- **`parse_args` (legacy)**: `Command.parse_args` still exists but pack handlers must not use it — the dispatcher validates and hands an `Args` object to `run(pack, parsed)`. `tests/test_packs_contract.py` guards this.
+- **Parameters**: every parameter is named (`--option value` or `--option=value`); the only positional token is the action/verb (`env start`, `task report`) or the harness task. Kebab-case on the command line, snake_case in the dict. Booleans accept `--flag`, `--no-flag` and `--flag=false`. `--option=value` is required when the value starts with `--`. Schema in `SubCommand.options`/`actions`; validation and typed coercion in `core/packs/args.py`. Harness task parameters are declared in `TaskSpec.required`/`optional` and parsed by `commands/complements/harness_core/args.py`; the `run` subcommand uses `SubCommand(passthrough=True)` and receives the raw argv.
+- **`parse_args` (legacy)**: `Command.parse_args` still exists but pack handlers must not use it — the dispatcher validates and hands an `Args` object to `run(pack, parsed)`. `tests/test_packs_contract.py` guards this. `passthrough=True` is the only exception: the handler gets `list[str]` and calls the central parser of that catalog (`harness_core/args.py`), never `Command.parse_args`.
 - **Errors**: validation failures return `(False, {"error", "kind", "usage", ...})` (`kind` = `missing_required`, `missing_value`, `invalid_value`, `unknown_option`, `invalid_action`, `unexpected_argument`).
 - **Output**: commands use `print()` — stdout is captured by `CommandExecutor` via `io.StringIO` and displayed in the TUI's `WrappingRichLog` (automatic line wrapping; no horizontal scroll).
 - **Error display**: use `print("[red]...[/red]")` — Rich markup is rendered by the TUI.
