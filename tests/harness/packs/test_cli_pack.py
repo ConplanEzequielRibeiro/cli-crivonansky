@@ -156,19 +156,4 @@ def test_engine_without_pack_runs_cli_run(tmp_path, monkeypatch):
     assert "oi" in text
 
 
-def test_mcp_routes_cli_run_to_its_command_and_requires_write(monkeypatch):
-    import mcp_server
 
-    assert mcp_server._command_for("cli:run") == "harness"
-
-    monkeypatch.setattr(mcp_server, "ALLOW_WRITE", False)
-    monkeypatch.setattr(
-        mcp_server,
-        "_catalog",
-        lambda: {"cli:run": {"intent": "write", "description": "", "required": [], "optional": []}},
-    )
-
-    message, is_error = mcp_server.tool_run({"task": "cli:run", "params": {"command": "/help"}})
-
-    assert is_error is True
-    assert "CRIVONANSKY_ALLOW_WRITE=1" in message

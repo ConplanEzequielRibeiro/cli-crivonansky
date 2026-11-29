@@ -1,8 +1,13 @@
-"""Testes do servidor MCP (`mcp_server.py`) — sem dependências externas."""
+"""Testes do servidor MCP nativo (`core.mcp.server`) — sem dependências externas."""
 
-import sys
+import json
 
-import mcp_server
+import core.mcp.server as mcp_server
+from core.mcp import policy
+
+
+def _config(**node):
+    return {"mcp": node}
 
 
 def _call(method, params=None, message_id=1):
@@ -12,218 +17,265 @@ def _call(method, params=None, message_id=1):
     return mcp_server.handle(message)
 
 
-def test_initialize_echoes_protocol_and_includes_instructions():
+def test_initialize_echoes_protocol_and_includes_instructions(monkeypatch):
+    monkeypatch.setattr(mcp_server, "_config", lambda: _config())
+
     response = _call("initialize", {"protocolVersion": "2024-11-05"})[0]
 
     result = response["result"]
     assert result["protocolVersion"] == "2024-11-05"
     assert result["capabilities"]["tools"] == {"listChanged": False}
     assert result["serverInfo"]["name"] == "crivonansky"
-    assert "code:skeleton" in result["instructions"]
+    assert "crivonansky_execute" in result["instructions"]
 
 
-def test_tools_list_exposes_core_tools():
+def test_tools_list_exposes_generic_tools(monkeypatch):
+    monkeypatch.setattr(mcp_server, "_config", lambda: _config())
+
     response = _call("tools/list")[0]
 
     names = {tool["name"] for tool in response["result"]["tools"]}
-    assert {"tasks", "run", "exec", "ask"} <= names
+    assert {"crivonansky_commands", "crivonansky_help", "crivonansky_execute"} <= names
 
 
 def test_notifications_have_no_response():
     assert mcp_server.handle({"jsonrpc": "2.0", "method": "notifications/initialized"}) == []
 
 
-def test_unknown_tool_returns_jsonrpc_error():
+def test_unknown_tool_returns_jsonrpc_error(monkeypatch):
+    monkeypatch.setattr(mcp_server, "_config", lambda: _config())
+
     response = _call("tools/call", {"name": "nao-existe", "arguments": {}})[0]
 
     assert response["error"]["code"] == -32602
 
 
-def test_schema_sets_are_json_schemas():
-    for tool in mcp_server.TOOLS:
+def test_tool_schemas_are_json_schemas(monkeypatch):
+    monkeypatch.setattr(mcp_server, "_config", lambda: _config())
+
+    for tool in mcp_server._tools():
         assert tool["inputSchema"]["type"] == "object"
         assert isinstance(tool["description"], str) and tool["description"]
 
 
-def _fake_catalog(intent):
-    return {
-        "code:skeleton": {
-            "intent": "read",
-            "description": "esqueleto",
-            "required": [],
-            "optional": ["level"],
-        },
-        "notes:save": {
-            "intent": "write",
-            "description": "salva ficha",
-            "required": ["content"],
-            "optional": [],
-        },
-    }
+def test_commands_lists_packs_with_subcommands(monkeypatch):
+    monkeypatch.setattr(mcp_server, "_config", lambda: _config())
 
-
-def test_run_read_task_builds_params_without_yes(monkeypatch):
-    monkeypatch.setattr(mcp_server, "_catalog", lambda: _fake_catalog("read"))
-    captured = {}
-
-    def fake_invoke(argv, stdin_text=None, command=None):
-        captured["argv"] = argv
-        return "ok", False
-
-    monkeypatch.setattr(mcp_server, "_invoke", fake_invoke)
-
-    text, is_error = mcp_server.tool_run(
-        {"task": "code:skeleton", "params": {"level": "map", "split_map": True}}
-    )
-
-    assert (text, is_error) == ("ok", False)
-    assert captured["argv"] == [
-        "run",
-        "code:skeleton",
-        "--level=map",
-        "--split-map=true",
-    ]
-
-
-def test_run_list_param_is_joined_with_commas(monkeypatch):
-    monkeypatch.setattr(mcp_server, "_catalog", lambda: _fake_catalog("read"))
-    captured = {}
-
-    def fake_invoke(argv, stdin_text=None, command=None):
-        captured["argv"] = argv
-        return "ok", False
-
-    monkeypatch.setattr(mcp_server, "_invoke", fake_invoke)
-
-    mcp_server.tool_run(
-        {"task": "code:skeleton", "params": {"exclude": ["relatorios", "*_old.php"]}}
-    )
-
-    assert captured["argv"] == [
-        "run",
-        "code:skeleton",
-        "--exclude=relatorios,*_old.php",
-    ]
-
-
-def test_run_write_task_is_blocked_by_default(monkeypatch):
-    monkeypatch.setattr(mcp_server, "_catalog", lambda: _fake_catalog("write"))
-    monkeypatch.setattr(mcp_server, "ALLOW_WRITE", False)
-
-    text, is_error = mcp_server.tool_run({"task": "notes:save"})
-
-    assert is_error is True
-    assert "CRIVONANSKY_ALLOW_WRITE" in text
-
-
-def test_run_write_task_passes_yes_when_enabled(monkeypatch):
-    monkeypatch.setattr(mcp_server, "_catalog", lambda: _fake_catalog("write"))
-    monkeypatch.setattr(mcp_server, "ALLOW_WRITE", True)
-    captured = {}
-
-    def fake_invoke(argv, stdin_text=None, command=None):
-        captured["argv"] = argv
-        return "ok", False
-
-    monkeypatch.setattr(mcp_server, "_invoke", fake_invoke)
-
-    text, is_error = mcp_server.tool_run({"task": "notes:save", "params": {"content": "x"}})
+    text, is_error = mcp_server.tool_commands({})
 
     assert is_error is False
-    assert captured["argv"][-1] == "--yes"
+    assert "/docker" in text
+    assert "/harness" in text
+    assert "env" in text
 
 
-def test_run_unknown_task_suggests_close_names(monkeypatch):
-    monkeypatch.setattr(mcp_server, "_catalog", lambda: _fake_catalog("read"))
+def test_help_returns_usage_for_a_subcommand(monkeypatch):
+    monkeypatch.setattr(mcp_server, "_config", lambda: _config())
 
-    text, is_error = mcp_server.tool_run({"task": "code:skelton"})
+    text, is_error = mcp_server.tool_help({"command": "/docker env list"})
 
-    assert is_error is True
-    assert "code:skeleton" in text
-
-
-def test_run_without_catalog_still_runs_and_never_auto_confirms(monkeypatch):
-    monkeypatch.setattr(mcp_server, "_catalog", lambda: None)
-    captured = {}
-
-    def fake_invoke(argv, stdin_text=None, command=None):
-        captured["argv"] = argv
-        return "ok", False
-
-    monkeypatch.setattr(mcp_server, "_invoke", fake_invoke)
-
-    text, is_error = mcp_server.tool_run({"task": "code:search"})
-
-    assert (text, is_error) == ("ok", False)
-    assert "--yes" not in captured["argv"]
+    assert is_error is False
+    assert "/docker env" in text
 
 
-def test_exec_requires_a_block(monkeypatch):
-    monkeypatch.setattr(mcp_server, "_catalog", lambda: _fake_catalog("read"))
+def test_help_rejects_unknown_command(monkeypatch):
+    monkeypatch.setattr(mcp_server, "_config", lambda: _config())
 
-    text, is_error = mcp_server.tool_exec({"text": "   "})
+    text, is_error = mcp_server.tool_help({"command": "/nao-existe"})
 
     assert is_error is True
-    assert "crivonansky" in text
+    assert "desconhecido" in text
 
 
-def test_exec_forwards_stdin(monkeypatch):
+def test_execute_blocks_write_by_default(monkeypatch):
+    monkeypatch.setattr(mcp_server, "_config", lambda: _config())
+    monkeypatch.setattr(mcp_server.runner, "invoke", lambda *a, **k: ("ok", False))
+
+    text, is_error = mcp_server.tool_execute({"command": "/docker env start --env dev"})
+
+    assert is_error is True
+    assert "escrita" in text
+    assert policy.classify("/docker", ["env", "start"], {}).intent == "write"
+
+
+def test_execute_read_task_runs_and_forwards_parameters(monkeypatch):
+    monkeypatch.setattr(mcp_server, "_config", lambda: _config())
     captured = {}
 
-    def fake_invoke(argv, stdin_text=None, command=None):
+    def fake_invoke(argv, **kwargs):
         captured["argv"] = argv
-        captured["stdin"] = stdin_text
-        return "ok", False
-
-    monkeypatch.setattr(mcp_server, "_invoke", fake_invoke)
-
-    block = "```crivonansky\nharness: 1\ntask: code:search\n```"
-    text, is_error = mcp_server.tool_exec({"text": block})
-
-    assert (text, is_error) == ("ok", False)
-    assert captured["argv"] == ["exec", "--stdin"]
-    assert captured["stdin"] == block
-
-
-def test_ask_builds_context_and_budget(monkeypatch):
-    captured = {}
-
-    def fake_invoke(argv, stdin_text=None, command=None):
-        captured["argv"] = argv
-        return "prompt", False
-
-    monkeypatch.setattr(mcp_server, "_invoke", fake_invoke)
-
-    mcp_server.tool_ask({"question": "como salva?", "context": "map,db", "budget": "800"})
-
-    assert captured["argv"] == ["ask", "--question", "como salva?", "--context", "map,db", "--budget", "800"]
-
-
-def test_invoke_appends_no_clipboard_to_the_cli(monkeypatch):
-    captured = {}
-
-    class Process:
-        returncode = 0
-        stdout = "ok"
-        stderr = ""
-
-    def fake_run(command, **kwargs):
-        captured["command"] = command
         captured["kwargs"] = kwargs
-        return Process()
+        return "ok", False
 
-    monkeypatch.setattr(mcp_server.subprocess, "run", fake_run)
+    monkeypatch.setattr(mcp_server.runner, "invoke", fake_invoke)
 
-    text, is_error = mcp_server._invoke(["run", "code:search"])
+    text, is_error = mcp_server.tool_execute(
+        {"command": "/harness run code:search --pattern=alugar"}
+    )
 
     assert (text, is_error) == ("ok", False)
-    assert captured["command"][:4] == [mcp_server.PYTHON, mcp_server.CLI, "harness", "run"]
-    assert captured["command"][-1] == "--no-clipboard"
-    assert captured["kwargs"]["cwd"] == mcp_server.CWD
+    # `run` é passthrough: aceita --no-clipboard; leitura não recebe --yes.
+    assert captured["argv"] == [
+        "harness",
+        "run",
+        "code:search",
+        "--pattern=alugar",
+        "--no-clipboard",
+    ]
+
+
+def test_execute_write_passes_yes_when_enabled(monkeypatch):
+    monkeypatch.setattr(mcp_server, "_config", lambda: _config(allow_write=True))
+    captured = {}
+
+    def fake_invoke(argv, **kwargs):
+        captured["argv"] = argv
+        return "ok", False
+
+    monkeypatch.setattr(mcp_server.runner, "invoke", fake_invoke)
+
+    text, is_error = mcp_server.tool_execute(
+        {"command": "/harness run audit:removal --target=tb_x"}
+    )
+
+    assert (text, is_error) == ("ok", False)
+    assert "--yes" in captured["argv"]
+
+
+def test_execute_destructive_requires_allow_destructive(monkeypatch):
+    monkeypatch.setattr(mcp_server, "_config", lambda: _config(allow_write=True))
+    monkeypatch.setattr(mcp_server.runner, "invoke", lambda *a, **k: ("ok", False))
+
+    text, is_error = mcp_server.tool_execute(
+        {"command": "/db tools --install dump.sql"}
+    )
+
+    assert is_error is True
+    assert "destrutivo" in text
+
+
+def test_execute_denies_interactive_commands(monkeypatch):
+    monkeypatch.setattr(mcp_server, "_config", lambda: _config(allow_write=True))
+
+    text, is_error = mcp_server.tool_execute({"command": "/docker shell php"})
+
+    assert is_error is True
+    assert "negado" in text
+
+
+def test_execute_applies_deny_patterns(monkeypatch):
+    monkeypatch.setattr(mcp_server, "_config", lambda: _config(deny_patterns=[r"--force"]))
+
+    text, is_error = mcp_server.tool_execute(
+        {"command": "/harness run code:search --pattern=--force"}
+    )
+
+    assert is_error is True
+    assert "padrão proibido" in text
+
+
+def test_execute_does_not_inject_no_clipboard_when_unsupported(monkeypatch):
+    monkeypatch.setattr(mcp_server, "_config", lambda: _config())
+    captured = {}
+
+    def fake_invoke(argv, **kwargs):
+        captured["argv"] = argv
+        return "ok", False
+
+    monkeypatch.setattr(mcp_server.runner, "invoke", fake_invoke)
+
+    mcp_server.tool_execute({"command": "/docker env list"})
+
+    assert captured["argv"] == ["docker", "env", "list"]
+
+
+def test_execute_respects_max_timeout(monkeypatch):
+    monkeypatch.setattr(
+        mcp_server, "_config", lambda: _config(timeout=30, max_timeout=45)
+    )
+    captured = {}
+
+    def fake_invoke(argv, **kwargs):
+        captured["kwargs"] = kwargs
+        return "ok", False
+
+    monkeypatch.setattr(mcp_server.runner, "invoke", fake_invoke)
+
+    mcp_server.tool_execute({"command": "/docker env list", "timeout": 900})
+
+    assert captured["kwargs"]["timeout"] == 45
+
+
+def test_execute_rejects_cwd_outside_allowed_roots(monkeypatch, tmp_path):
+    monkeypatch.setattr(
+        mcp_server,
+        "_config",
+        lambda: _config(cwd=str(tmp_path), allowed_roots=["."]),
+    )
+
+    text, is_error = mcp_server.tool_execute({"command": "/docker env list"})
+
+    assert is_error is True
+    assert "allowed_roots" in text
+
+
+def test_parameter_object_is_converted_to_flags(monkeypatch):
+    monkeypatch.setattr(mcp_server, "_config", lambda: _config())
+    captured = {}
+
+    def fake_invoke(argv, **kwargs):
+        captured["argv"] = argv
+        return "ok", False
+
+    monkeypatch.setattr(mcp_server.runner, "invoke", fake_invoke)
+
+    mcp_server.tool_execute(
+        {
+            "command": "/harness run code:skeleton",
+            "params": {"level": "map", "split_map": True},
+        }
+    )
+
+    assert "--level=map" in captured["argv"]
+    assert "--split-map=true" in captured["argv"]
+
+
+def test_shortcuts_are_exposed_as_tools(monkeypatch):
+    config = _config(
+        shortcuts={
+            "brief": {
+                "command": "/harness run code:brief",
+                "params": {"path": "str"},
+                "description": "Brief de um path",
+            }
+        }
+    )
+    monkeypatch.setattr(mcp_server, "_config", lambda: config)
+    captured = {}
+
+    def fake_invoke(argv, **kwargs):
+        captured["argv"] = argv
+        return "ok", False
+
+    monkeypatch.setattr(mcp_server.runner, "invoke", fake_invoke)
+
+    names = {tool["name"] for tool in mcp_server._tools()}
+    assert "crivonansky_brief" in names
+
+    text, is_error = mcp_server._handlers()["crivonansky_brief"]({"path": "app/x.php"})
+
+    assert (text, is_error) == ("ok", False)
+    assert "--path=app/x.php" in captured["argv"]
 
 
 def test_selftest_does_not_require_an_mcp_client(capsys):
     assert mcp_server.selftest() == 0
     output = capsys.readouterr().out
     assert '"tools"' in output
-    assert sys.executable  # sanity: módulo importado no Python de teste
+    assert json.dumps("crivonansky") in output
+
+
+def test_mcp_shim_is_thin():
+    import mcp_server as shim
+
+    assert shim.main is mcp_server.main

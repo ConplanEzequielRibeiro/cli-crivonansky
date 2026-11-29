@@ -89,6 +89,14 @@ class Option:
     def key(self) -> str:
         return normalize(self.name)
 
+    @property
+    def has_default(self) -> bool:
+        return self.default is not _MISSING
+
+    def default_value(self) -> Any:
+        """Valor padrão serializável (``None`` quando não há default)."""
+        return None if self.default is _MISSING else self.default
+
     def render(self) -> str:
         flag = f"--{self.name}"
         if self.type == "bool":

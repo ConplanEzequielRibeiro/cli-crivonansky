@@ -447,15 +447,35 @@ Note que cada requisição cria um executor **novo** (via `core/bootstrap.py:bui
 
 ## MCP (OpenCode)
 
-O `mcp_server.py` expõe o harness do Crivonansky como servidor **MCP stdio**, sem
-dependências externas. Ele chama o CLI por subprocesso e oferece:
+O `mcp_server.py` é uma fachada fina do servidor **MCP stdio** nativo
+(`core/mcp/`), sem dependências externas. Ele expõe **todos** os comandos do
+registry por três ferramentas genéricas e chama o CLI por subprocesso:
 
-| Ferramenta | Equivale a |
+| Ferramenta | Função |
 |---|---|
-| `crivonansky_tasks` | `harness tasks` |
-| `crivonansky_run` | `harness run <task> --chave valor` |
-| `crivonansky_exec` | `harness exec --stdin` |
-| `crivonansky_ask` | `harness ask "<pergunta>" --context ... --budget ...` |
+| `crivonansky_commands` | lista packs, subcomandos, ações, opções e intent |
+| `crivonansky_help` | ajuda de um comando (`/docker env list`) |
+| `crivonansky_execute` | executa uma linha ou `{command, args, params}` |
+
+Atalhos declarativos podem ser criados em `mcp.shortcuts` (ex.: `brief` vira
+`crivonansky_brief`). As restrições são globais, na seção `mcp` do
+`crivonansky.json`:
+
+```json
+"mcp": {
+  "allow_write": false,
+  "allow_destructive": false,
+  "timeout": 900,
+  "max_chars": 60000,
+  "default_intent": "write",
+  "commands": {"/mapper": {"default": "write", "read_when": ["run code:search"]}},
+  "deny_patterns": ["(?i)\\bgit\\s+push\\b.*--force"],
+  "allowed_roots": ["."],
+  "redact": {"enabled": true},
+  "shortcuts": {},
+  "log": ""
+}
+```
 
 Exemplo de configuração (`.opencode/opencode.jsonc`):
 
@@ -476,11 +496,15 @@ Exemplo de configuração (`.opencode/opencode.jsonc`):
 }
 ```
 
-- Tarefas `read` rodam direto; `write` exige `CRIVONANSKY_ALLOW_WRITE=1`.
-- O MCP usa `--no-clipboard`, então não sobrescreve a área de transferência.
+- Leituras rodam direto; `write` exige `mcp.allow_write` (ou
+  `CRIVONANSKY_ALLOW_WRITE=1`); `destructive` exige `mcp.allow_destructive`.
+- `denied` e comandos interativos (`/docker shell`, `/dev run watch`, `/llm`)
+  nunca executam por configuração de pack.
+- O MCP adiciona `--no-clipboard` só em subcomandos que o declaram (ou
+  passthrough), então não sobrescreve a área de transferência por engano.
 - Variáveis: `CRIVONANSKY_PYTHON`, `CRIVONANSKY_CLI`, `CRIVONANSKY_CWD`,
-  `CRIVONANSKY_CONFIG`, `CRIVONANSKY_TIMEOUT`, `CRIVONANSKY_MAX_CHARS`,
-  `CRIVONANSKY_ALLOW_WRITE`, `CRIVONANSKY_MCP_DEBUG`.
+  `CRIVONANSKY_TIMEOUT`, `CRIVONANSKY_MAX_CHARS`, `CRIVONANSKY_ALLOW_WRITE`,
+  `CRIVONANSKY_ALLOW_DESTRUCTIVE`, `CRIVONANSKY_MCP_DEBUG`.
 - Teste sem cliente: `python mcp_server.py --selftest`.
 
 ---

@@ -1,0 +1,96 @@
+"""Testes da política global do MCP (`core.mcp.policy`)."""
+
+from core.mcp.policy import classify, describe, deny_reason, settings
+
+
+def _cfg(**node):
+    return {"mcp": node}
+
+
+def test_builtin_reads_and_writes():
+    assert classify("/help", [], {}).intent == "read"
+    assert classify("/docker", ["env", "list"], {}).intent == "read"
+    assert classify("/docker", ["env", "start", "dev"], {}).intent == "write"
+    assert classify("/docker", ["logs", "php"], {}).intent == "read"
+    assert classify("/harness", ["run", "code:search"], {}).intent == "read"
+    assert classify("/harness", ["run", "code:skeleton"], {}).intent == "read"
+    assert classify("/harness", ["run", "db:links"], {}).intent == "read"
+    assert classify("/harness", ["install"], {}).intent == "write"
+    assert classify("/harness", ["prepare"], {}).intent == "write"
+    assert classify("/harness", ["run", "audit:removal"], {}).intent == "write"
+    assert classify("/mapper", ["run", "code:brief"], {}).intent == "read"
+
+
+def test_builtin_denied_and_destructive():
+    assert classify("/desktop", [], {}).intent == "denied"
+    assert classify("/llm", ["send"], {}).intent == "denied"
+    assert classify("/web", ["capture"], {}).intent == "denied"
+    assert classify("/db", ["tools", "--install", "dump.sql"], {}).intent == "destructive"
+    assert classify("/db", ["tools", "--optimize", "dump.sql"], {}).intent == "write"
+
+
+def test_fixed_denials_cannot_be_released_by_config():
+    config = _cfg(commands={"/docker": "read", "/dev": "read"})
+    assert classify("/docker", ["shell", "php"], config).intent == "denied"
+    assert classify("/dev", ["run", "watch", "default"], config).intent == "denied"
+
+
+def test_config_commands_override_builtin():
+    assert classify("/help", [], _cfg(commands={"/help": "write"})).intent == "write"
+    assert classify("/desktop", ["metrics"], _cfg(commands={"/help": "read"})).intent == "read"
+
+
+def test_unknown_command_is_never_read():
+    assert classify("/meu", [], {}).intent == "write"
+    assert classify("/meu", [], _cfg(default_intent="read")).intent == "write"
+    assert classify("/meu", [], _cfg(default_intent="destructive")).intent == "destructive"
+    assert classify("/meu", [], _cfg(default_intent="denied")).intent == "denied"
+
+
+def test_rules_match_flags_and_pairs():
+    config = _cfg(
+        commands={
+            "/meu": {
+                "default": "write",
+                "read_when": ["--tasks"],
+                "destructive_when": ["--apagar"],
+                "denied_when": ["perigo"],
+            }
+        }
+    )
+    assert classify("/meu", ["--tasks=3"], config).intent == "read"
+    assert classify("/meu", ["--apagar"], config).intent == "destructive"
+    assert classify("/meu", ["perigo"], config).intent == "denied"
+    assert classify("/meu", ["list"], config).intent == "write"
+
+
+def test_describe_shows_rules():
+    label, _note = describe("/docker", {})
+    assert "read: env list, logs" in label
+
+
+def test_settings_defaults_and_env_overrides(monkeypatch):
+    monkeypatch.delenv("CRIVONANSKY_ALLOW_WRITE", raising=False)
+    monkeypatch.delenv("CRIVONANSKY_ALLOW_DESTRUCTIVE", raising=False)
+
+    defaults = settings({})
+    assert defaults["allow_write"] is False
+    assert defaults["allow_destructive"] is False
+    assert defaults["default_intent"] == "write"
+    assert defaults["timeout"] == 900
+
+    monkeypatch.setenv("CRIVONANSKY_ALLOW_WRITE", "1")
+    monkeypatch.setenv("CRIVONANSKY_ALLOW_DESTRUCTIVE", "1")
+    assert settings({})["allow_write"] is True
+    assert settings({})["allow_destructive"] is True
+
+
+def test_settings_caps_timeout():
+    config = _cfg(timeout=5000, max_timeout=1200)
+    assert settings(config)["timeout"] == 1200
+
+
+def test_deny_reason_uses_patterns():
+    config = _cfg(deny_patterns=[r"git\s+push"])
+    assert deny_reason("dev git --command 'git push origin main'", config)
+    assert deny_reason("/docker env list", config) is None

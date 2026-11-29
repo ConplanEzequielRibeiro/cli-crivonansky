@@ -45,7 +45,7 @@ only the semantic layer (manuals, tickets, db schema and `db:links` output).
 
 | File | Responsibility |
 |---|---|
-| `mcp_server.py` (raiz) | Servidor MCP stdio (só stdlib) que expõe `harness tasks/run/exec/ask` ao OpenCode; chama o CLI com `--no-clipboard` e bloqueia escrita sem `CRIVONANSKY_ALLOW_WRITE=1` |
+| `mcp_server.py` (raiz) | Fachada fina do MCP nativo; a implementação vive em `core/mcp/` (`server`, `catalog`, `policy`, `runner`) e expõe todos os comandos por `commands`/`help`/`execute`, com restrições globais na seção `mcp` e escrita bloqueada por padrão |
 | `commands/packs/harness/pack.py` + `handlers/` | Entrada do `/harness`: `HarnessPackManifest`, lifecycle, `ask`, `hooks`, atalhos e subcomandos comuns |
 | `commands/complements/harness_core/capabilities.py` | Metadados das 7 capacidades (`TASKS`, `DEFAULT_LLM_DENIED`, `KEY`), sem handlers |
 | `commands/complements/harness_core/pack_manifest.py` | `HarnessPackManifest`, opções comuns e `capability_subs()` (só constantes, sem PyYAML) |
