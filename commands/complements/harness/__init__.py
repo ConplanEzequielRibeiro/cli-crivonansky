@@ -1,10 +1,7 @@
 """Plugin harness do crivonansky.
 
-As dependências externas (PyYAML, pyperclip, sqlglot, ast-grep-py) ficam no venv
-do próprio plugin. O bootstrap abaixo torna esse venv visível ao interpretador
-do crivonansky sem exigir instalação no venv do host.
+As dependências externas (PyYAML, pyperclip, sqlglot e o opcional ast-grep-py)
+vivem no ``requirements-harness.txt`` da raiz e devem estar no interpretador que
+roda o CLI. Este pacote não altera mais o ``sys.path`` no import; use
+``harness_core.bootstrap.ensure_deps()`` apenas para checar.
 """
-
-from ..harness_core.bootstrap import ensure_deps
-
-ensure_deps()

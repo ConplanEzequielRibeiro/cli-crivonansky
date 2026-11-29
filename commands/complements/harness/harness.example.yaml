@@ -17,10 +17,7 @@ plugins:
   clean: {enabled: true}
   cli: {enabled: true}
 
-# Compatibilidade: o `/harness` não encaminha mais tarefas de outros packs.
-# Ligue temporariamente para rollback.
-compat:
-  forward_legacy: false
+# Compatibilidade: removida no F4 (só existe /harness; run aceita toda a família).
 
 legacy:
   # Perfil de stack: php-mysql (padrão), java-oracle, dotnet-sqlserver,

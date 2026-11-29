@@ -1,36 +1,16 @@
-"""Bootstrap das dependências Python do plugin harness.
+"""Checagem das dependências Python do harness.
 
-O instalador cria um venv próprio em ``commands/complements/harness/.venv``
-(ou instala em ``vendor/python``). Como o plugin é importado pelo interpretador
-do crivonansky, este módulo adiciona o site-packages do plugin ao ``sys.path``
-quando alguma dependência ainda não está disponível no interpretador atual.
-
-A checagem é feita por importabilidade: se o venv do crivonansky já tem
-``yaml``/``sqlglot``/``pyperclip``, nada é alterado.
+O harness **não** altera mais o ``sys.path`` do processo. As dependências
+(PyYAML, pyperclip, sqlglot e, opcionalmente, ast-grep-py) ficam no
+``requirements-harness.txt`` da raiz e devem estar no interpretador que roda o
+CLI; o ``/harness install`` instala esse arquivo no venv do host.
 """
 
 import importlib.util
-import os
 import sys
 
-from .paths import HARNESS_HOME
-
-PLUGIN_ROOT = str(HARNESS_HOME)
 DEFAULT_REQUIRED = ("yaml", "sqlglot", "pyperclip")
-
-
-def site_packages(venv_root: str) -> str:
-    if os.name == "nt":
-        return os.path.join(venv_root, "Lib", "site-packages")
-    version = f"python{sys.version_info.major}.{sys.version_info.minor}"
-    return os.path.join(venv_root, "lib", version, "site-packages")
-
-
-def candidates() -> list[str]:
-    return [
-        site_packages(os.path.join(PLUGIN_ROOT, ".venv")),
-        os.path.join(PLUGIN_ROOT, "vendor", "python"),
-    ]
+REQUIREMENTS = "requirements-harness.txt"
 
 
 def _available(name: str) -> bool:
@@ -44,21 +24,14 @@ def missing(required=DEFAULT_REQUIRED) -> list[str]:
     return [name for name in required if not _available(name)]
 
 
+def hint(missing_names=None) -> str:
+    names = ", ".join(missing_names or missing()) or "dependências do harness"
+    return (
+        f"{names} não instaladas no interpretador atual ({sys.executable}). "
+        f"Rode `pip install -r {REQUIREMENTS}` ou `/harness install`."
+    )
+
+
 def ensure_deps(required=DEFAULT_REQUIRED) -> bool:
-    """Torna as dependências do plugin importáveis.
-
-    Devolve ``True`` quando todas estão disponíveis ao final (mesmo que já
-    estivessem no interpretador atual) e ``False`` quando o install ainda não
-    foi executado.
-    """
-    if not missing(required):
-        return True
-
-    for candidate in candidates():
-        if not os.path.isdir(candidate) or candidate in sys.path:
-            continue
-        sys.path.insert(0, candidate)
-        if not missing(required):
-            return True
-
+    """``True`` quando as dependências estão importáveis; não mexe no ``sys.path``."""
     return not missing(required)

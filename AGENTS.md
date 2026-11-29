@@ -53,9 +53,9 @@ only the semantic layer (manuals, tickets, db schema and `db:links` output).
 | `commands/complements/harness_core/cli.py` | Fachada de compatibilidade: `execute()` delega ao `PackCommand` |
 | `commands/complements/harness_core/packs.py` | Descoberta via `core.packs.registry.discover()`, mapa `tarefa -> capacidade` e switches |
 | `commands/complements/harness/ops.py` | `install`, `start`, `stop`, `prepare`, `config` |
-| `commands/complements/harness/install.ps1` | Installs the plugin: creates the venv, installs requirements, generates `workspace/harness.yaml`; `-WithRag` also clones/installs the RAG |
-| `commands/complements/harness_core/bootstrap.py` | Adds the plugin `.venv` site-packages to `sys.path` when the host venv lacks PyYAML/pyperclip/sqlglot |
-| `commands/complements/harness_core/config.py` | Loads `harness.yaml` (precedence: `--config` → `HARNESS_CONFIG` → `workspace/harness.yaml`) and resolves relative paths |
+| `commands/complements/harness/install.ps1` | Installs the plugin: creates the venv, installs `requirements.txt`, installs `requirements-harness.txt` into the CLI interpreter and writes the `harness` section to `crivonansky.local.json`; `-WithRag` also clones/installs the RAG |
+| `commands/complements/harness_core/bootstrap.py` | Checks PyYAML/pyperclip/sqlglot in the current interpreter and returns a pip hint; **never** mutates `sys.path` |
+| `commands/complements/harness_core/config.py` | Loads the `harness:` section of `crivonansky.json` (precedence: `--config` → `HARNESS_CONFIG` → `crivonansky.json` → legacy `workspace/harness.yaml`) and resolves relative paths |
 | `commands/complements/harness_core/engine.py`, `contract.py`, `policy.py`, `formatter.py`, `sinks.py`, `runs.py` | Contract execution, policy, result envelope, sinks and run history |
 | `commands/complements/harness_core/task_types.py` | `TaskResult`/`TaskContext`/`TaskSpec` (nunca nomear de `types.py`) |
 | `commands/complements/harness_core/progress.py` | Progresso ao vivo das tarefas longas (sink da TUI, stderr, log) |
@@ -145,11 +145,13 @@ Notes:
   pack's `DEFAULT_LLM_DENIED`; `llm_allowed_tasks` still wins over both.
 - `clean:artifacts`/`clean:runs` remove regenerable artifacts and old runs; they never
   touch `knowledge/notes` legado, `state/` or `harness.yaml`, and honor `--dry-run`.
-- `commands/packs/harness*/pack.py` e `commands/complements/harness_core/pack_manifest.py`
+- `commands/packs/harness/pack.py` e `commands/complements/harness_core/pack_manifest.py`
   must remain importable **without** PyYAML/sqlglot: `discover()` os importa no boot.
   So that `/harness install` works on a bare host venv, keep heavy imports inside methods.
-- Do not add harness runtime deps (PyYAML, pyperclip, sqlglot) to the root
-  `requirements.txt`; they belong to `commands/complements/harness/requirements.txt`.
+- Harness runtime deps live in `requirements-harness.txt` at the root (CLI interpreter);
+  `commands/complements/harness/requirements.txt` is the plugin venv used by `tools.python`.
+  Do not add them to the root `requirements.txt`. `bootstrap.ensure_deps()` only checks —
+  it never inserts site-packages into `sys.path`.
 - **Never name a harness module after a stdlib module.** The plugin had a `types.py`
   that shadowed the stdlib `types` whenever the harness folder landed on `sys.path`
   (pip/venv subprocesses, running from the folder) and broke installs; it is now

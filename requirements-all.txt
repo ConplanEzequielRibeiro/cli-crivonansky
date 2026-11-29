@@ -1,3 +1,4 @@
 # Instalação completa (base + todos os extras).
 -r requirements-web.txt
 -r requirements-llm.txt
+-r requirements-harness.txt

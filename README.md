@@ -33,20 +33,22 @@ Framework de CLI extensível com interface TUI (Terminal User Interface) baseada
 ```bash
 cd crivonansky
 
-# base: TUI, task runner e API REST (/docker, /db, /dev, /desktop, harness)
+# base: TUI, task runner e API REST (/docker, /db, /dev, /desktop)
 pip install -r requirements.txt
 
 # extras por área
-pip install -r requirements-web.txt   # /web (convert + capture)
-pip install -r requirements-llm.txt   # /llm send
+pip install -r requirements-web.txt       # /web (convert + capture)
+pip install -r requirements-llm.txt       # /llm send
+pip install -r requirements-harness.txt   # /harness (PyYAML, sqlglot, pyperclip)
 
 # ou tudo de uma vez
 pip install -r requirements-all.txt
 ```
 
 Sem o extra `web`, `/web convert` e `/web capture` respondem com a instrução de
-instalação em vez de estourar `ImportError`. O harness tem venv e requirements
-próprios (`commands/complements/harness/requirements.txt`).
+instalação em vez de estourar `ImportError`. O `/harness` usa o
+`requirements-harness.txt` no interpretador do CLI; o instalador também mantém um venv
+do plugin (`commands/complements/harness/requirements.txt`) como `tools.python`.
 
 ## Execução
 
@@ -323,6 +325,7 @@ crivonansky/
 ├── requirements.txt       # Base
 ├── requirements-web.txt   # Extra /web
 ├── requirements-llm.txt   # Extra /llm
+├── requirements-harness.txt # Extra /harness (no interpretador do CLI)
 ├── requirements-all.txt   # Base + extras
 └── requirements-dev.txt   # Base + extras + pytest
 ```

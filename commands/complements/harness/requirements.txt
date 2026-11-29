@@ -1,7 +1,6 @@
-# Dependências Python do plugin harness.
-# O install.ps1 instala este arquivo no venv do plugin
-# (commands/complements/harness/.venv). O crivonansky carrega o venv do plugin
-# via bootstrap.ensure_deps() quando o interpretador atual não as tem.
+# Dependências Python do venv do plugin (interpretador de `tools.python`,
+# usado por py:run e pelo instalador). O CLI em si usa o
+# requirements-harness.txt da raiz; o instalador instala os dois.
 pyyaml>=6.0
 pyperclip>=1.8
 sqlglot>=30.0

@@ -94,10 +94,11 @@ O único comando é descoberto por `core.packs.registry.discover()`: o
 (`exec`, `patch`, ...) são metadados em `harness_core/capabilities.py`; `harness_core/packs.py`
 resolve o dono de cada tarefa sem importar handlers.
 
-O `install.ps1` cria o venv do plugin, instala `requirements.txt` e gera
-`workspace/harness.yaml` com caminhos absolutos. O `harness_core/bootstrap.py` adiciona
-o site-packages do plugin ao `sys.path` do crivonansky quando o venv do host não tem as
-dependências.
+O `install.ps1` cria o venv do plugin, instala `requirements.txt`, instala
+`requirements-harness.txt` (raiz) no interpretador do CLI e grava a seção `harness` no
+`crivonansky.local.json` com caminhos absolutos. O `harness_core/bootstrap.py` apenas
+verifica as dependências (PyYAML, pyperclip, sqlglot) e devolve a dica de `pip`; ele não
+altera mais o `sys.path` do processo.
 
 > **Módulos do plugin não podem ter nome de módulo da stdlib.** O plugin já teve um
 > `types.py`, que sombreava o `types` da biblioteca padrão quando a pasta do harness
@@ -548,7 +549,7 @@ subprocesso. As ferramentas são:
 | `crivonansky_run` | `harness run <task> --chave valor` (roteia pelo dono) |
 | `crivonansky_exec` | `harness exec --stdin` (política do harness) |
 | `crivonansky_ask` | `harness ask --question "<pergunta>" --context ... --budget ...` |
-| `crivonansky_plugins` | `harness config` (packs e enabled) |
+| `crivonansky_plugins` | `harness config` (capacidades e enabled) |
 | `crivonansky_brief` | `harness run code:brief --json` |
 | `crivonansky_verify` | `harness run knowledge:verify --json` |
 | `crivonansky_impact` | brief de tabela/símbolo/path |

@@ -4,7 +4,8 @@
 
 .DESCRIPTION
   Verifica Python 3.10+, Git e Docker; cria o venv do plugin com os
-  requirements; e grava a secao harness em crivonansky.local.json a partir de
+  requirements; instala requirements-harness.txt no interpretador do CLI; e
+  grava a secao harness em crivonansky.local.json a partir de
   harness.example.yaml.
 
   Com -WithRag, tambem clona/atualiza o local-rag-system em <plugin>\vendor e
@@ -50,7 +51,8 @@ param(
     [switch]$SkipDocker,
     [switch]$ForceConfig,
     [switch]$WithRag,
-    [string]$PythonExe = ""
+    [string]$PythonExe = "",
+    [string]$HostPython = ""
 )
 
 $ErrorActionPreference = "Stop"
@@ -62,6 +64,8 @@ $vendorRoot = Join-Path $pluginRoot "vendor"
 $workspaceRoot = Join-Path $pluginRoot "workspace"
 $fixtureRoot = Join-Path $pluginRoot "fixture\exemplo-locadora"
 $requirements = Join-Path $pluginRoot "requirements.txt"
+$repoRoot = [System.IO.Path]::GetFullPath((Join-Path $pluginRoot "..\..\.."))
+$hostRequirements = Join-Path $repoRoot "requirements-harness.txt"
 $writeConfig = Join-Path $pluginRoot "scripts\write_config.py"
 
 # Versao minima do core (sem o RAG).
@@ -602,6 +606,7 @@ if (Test-Command "docker") { Write-Ok "Docker: $(docker --version)" }
 elseif ($SkipDocker) { Write-Warn "Docker ignorado (-SkipDocker)" }
 
 if (-not (Test-Path $requirements)) { $missing += "requirements.txt do plugin ($requirements)" }
+if (-not (Test-Path $hostRequirements)) { $missing += "requirements-harness.txt ($hostRequirements)" }
 if (-not (Test-Path $fixtureRoot)) { $missing += "fixture em $fixtureRoot" }
 
 Write-Host ""
@@ -662,6 +667,15 @@ $pluginPip = Ensure-Venv $pluginRoot
 Upgrade-Pip $pluginPip
 Write-Host "    instalando requirements do plugin ..."
 Install-Pip $pluginPip @("-r", $requirements)
+
+# 3b. Dependencias no interpretador que roda o CLI (sem mexer no sys.path).
+if ($HostPython) {
+    Write-Step "Instalando requirements-harness.txt no interpretador do CLI"
+    Install-Pip $HostPython @("-r", $hostRequirements)
+}
+elseif (Test-Path $hostRequirements) {
+    Write-Warn "-HostPython nao informado; requirements-harness.txt nao foi instalado"
+}
 
 if ($WithRag) {
     # -----------------------------------------------------------------------

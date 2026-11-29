@@ -3,6 +3,7 @@
 # Extras por área:
 #   pip install -r requirements-web.txt   # /web (convert + capture)
 #   pip install -r requirements-llm.txt   # /llm send
+#   pip install -r requirements-harness.txt  # /harness
 # Instalação completa: pip install -r requirements-all.txt
 # Desenvolvimento/testes: pip install -r requirements-dev.txt
 textual==8.2.7

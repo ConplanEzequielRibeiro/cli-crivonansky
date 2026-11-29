@@ -115,7 +115,9 @@ def _catalog() -> dict[str, dict] | None:
             sys.path.insert(0, ROOT)
         from commands.complements.harness_core import bootstrap
 
-        bootstrap.ensure_deps()
+        missing = bootstrap.missing()
+        if missing:
+            raise RuntimeError(bootstrap.hint(missing))
         from commands.complements.harness_core.catalog import all_tasks, load_tasks
 
         load_tasks()
@@ -438,7 +440,7 @@ TOOLS = [
     },
     {
         "name": "plugins",
-        "description": "Lista packs, comandos, caminhos e se cada pack está habilitado.",
+        "description": "Lista capacidades, comandos, caminhos e se cada capacidade está habilitada.",
         "inputSchema": {
             "type": "object",
             "properties": {},

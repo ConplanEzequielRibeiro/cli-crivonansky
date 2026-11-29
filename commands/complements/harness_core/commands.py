@@ -89,6 +89,14 @@ def _read_source(source: str, path: str | None) -> str:
     return pyperclip.paste()
 
 
+def _yaml_missing() -> str | None:
+    """Mensagem quando PyYAML não está no interpretador atual (protocolo/blocos)."""
+    from .bootstrap import hint, missing
+
+    absent = missing(("yaml",))
+    return hint(absent) if absent else None
+
+
 def run_task(
     pack_id: str,
     config_path: str | None,
@@ -99,6 +107,11 @@ def run_task(
     no_clipboard: bool = False,
 ) -> tuple[bool, dict]:
     """Executa uma tarefa do catálogo pelo engine."""
+    problem = _yaml_missing()
+    if problem:
+        print(f"[harness] {problem}")
+        return False, {"error": problem}
+
     if not enabled(pack_id, config_path):
         return _disabled(pack_id)
 
@@ -132,6 +145,11 @@ def exec_blocks(
     capability: str | None = None,
 ) -> tuple[bool, dict]:
     """Executa os blocos ``crivonansky`` de uma fonte externa."""
+    problem = _yaml_missing()
+    if problem:
+        print(f"[harness] {problem}")
+        return False, {"error": problem}
+
     if not enabled(pack_id, config_path):
         return _disabled(pack_id)
 

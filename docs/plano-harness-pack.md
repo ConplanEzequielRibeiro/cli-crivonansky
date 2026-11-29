@@ -1,6 +1,6 @@
 # Harness como pack — plano de promoção ao contrato dos packs
 
-Status: F0–F4 concluídos; F5 em execução
+Status: F0–F5 concluídos
 Branch: `feat/harness-split`
 Substitui: decisão **D1** de `docs/plano-packs.md` (§8)
 
@@ -131,9 +131,11 @@ Contrato resultante para cada pack:
 como fallback legado. O `install.ps1` converte `harness.example.yaml` em JSON e grava no
 overlay local. O protocolo de blocos continua YAML (PyYAML permanece).
 
-**F5b (deps) em execução:** remover `bootstrap.ensure_deps()` e a mutação global de
-`sys.path`; `requirements-harness.txt` na raiz + import lazy com erro claro; o venv do
-plugin fica só para o RAG opcional (`vendor/`).
+**F5b (deps) executado:** `bootstrap.ensure_deps()` deixou de mutar o `sys.path` e agora
+só verifica/instrui (`requirements-harness.txt` na raiz). O `install.ps1` instala esse
+arquivo no interpretador do CLI (novo `-HostPython`, passado por `ops.install`); o venv
+do plugin continua como `tools.python` (`py:run`), mas não é mais necessário para os
+imports do CLI.
 
 Fixture, vendor, workspace e `install.ps1` permanecem: são dados do pack, como `desktop/bin/`.
 
@@ -167,6 +169,7 @@ Fixture, vendor, workspace e `install.ps1` permanecem: são dados do pack, como 
 - [x] `/harness tasks` = 41; `/harness tasks --capability exec` = 7.
 - [x] `/harness run <tarefa>` inalterado; `--help` por subcomando.
 - [x] `harness install --check-only` funciona sem PyYAML no host.
+- [x] `bootstrap.ensure_deps()` não altera o `sys.path`; `requirements-harness.txt` documenta o extra.
 - [x] `mcp_server._command_for` continua roteando para o comando dono.
 
 ---
@@ -182,6 +185,7 @@ Fixture, vendor, workspace e `install.ps1` permanecem: são dados do pack, como 
 | E | `refactor(harness): poda de subcomandos duplicados` | `runs`/`env-check` fora dos packs de capacidade; `preprocess`/`env-check`/`history` removidos |
 | F4 | `refactor(harness): colapso logico em um unico pack` | Capacidades viram metadados; `--capability`; atalhos no `/harness` |
 | F5a | `refactor(harness): config unica em JSON` | Seção `harness` no `crivonansky.json`; YAML legado como fallback |
+| F5b | `refactor(harness): deps explicitas sem sys.path` | `requirements-harness.txt`; `ensure_deps` só verifica; install no host |
 
 F4 (colapsar 8→1) e F5 (config/deps) **não executadas** — ficam registradas como
 próximos passos opcionais, na ordem config antes de deps.

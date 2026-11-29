@@ -14,6 +14,7 @@ mesmo antes de as dependências do plugin existirem.
 """
 
 import os
+import sys
 from pathlib import Path
 
 from commands.complements.harness_core.bootstrap import ensure_deps
@@ -104,8 +105,8 @@ def _add_tools_info(info: dict, config_path_arg: str | None = None) -> None:
         from commands.complements.harness_core import packs
 
         names = [name for name, _target in packs.policy_targets()]
-        info["packs"] = ", ".join(names)
-        info["packs_enabled"] = ", ".join(
+        info["capabilities"] = ", ".join(names)
+        info["capabilities_enabled"] = ", ".join(
             f"{name}={'on' if packs.is_enabled(config, name) else 'off'}"
             for name in names
         )
@@ -260,11 +261,9 @@ def _powershell(
 def _run_task(config_path_arg: str, task: str, params: dict | None = None) -> TaskResult:
     """Executa uma tarefa do catálogo e devolve o resultado dela."""
     if not ensure_deps():
-        return TaskResult(
-            False,
-            "dependências do plugin não instaladas; rode /harness install",
-            exit_code=2,
-        )
+        from commands.complements.harness_core.bootstrap import hint
+
+        return TaskResult(False, hint(), exit_code=2)
 
     import yaml
 
@@ -305,7 +304,7 @@ def install(
     if not script.is_file():
         return TaskResult(False, f"instalador não encontrado: {script}", exit_code=2)
 
-    args = []
+    args = ["-HostPython", sys.executable]
     if force:
         args.append("-ForceConfig")
     if skip_docker:
@@ -356,7 +355,7 @@ def install(
 
             details = (
                 details
-                + "\npacks: "
+                + "\ncapacidades: "
                 + ", ".join(name for name, _target in packs.policy_targets())
             ).strip()
         progress.finish("verificação concluída" if ok else "falha na verificação")
