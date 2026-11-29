@@ -5,21 +5,16 @@ from core.packs.helpers.markdown import page_to_markdown, save_markdown
 _driver = None
 
 
-def run(pack, args):
+def run(pack, parsed):
     global _driver
 
-    subcommand = args[0] if args and not args[0].startswith("--") else "capture"
+    action = parsed.action
 
-    if subcommand == "start":
+    if action == "start":
         return _start()
-    if subcommand == "stop":
+    if action == "stop":
         return _stop()
-    if subcommand == "capture":
-        return _capture(pack, args)
-
-    print(f"[erro] Subcomando desconhecido: {subcommand}")
-    print("Uso: /web capture [start|capture|stop] [--format md]")
-    return False, {"error": f"subcomando desconhecido: {subcommand}"}
+    return _capture(pack, parsed)
 
 
 def _start():
@@ -65,7 +60,7 @@ def _stop():
     return True, {"stopped": True}
 
 
-def _capture(pack, args):
+def _capture(pack, parsed):
     global _driver
     if _driver is None:
         print(
@@ -74,12 +69,7 @@ def _capture(pack, args):
         )
         return False, {"error": "chrome não está em execução"}
 
-    parsed = pack.parse_args(args)
-    fmt = parsed.get("format", "md")
-
-    if fmt != "md":
-        print(f"[erro] Formato '{fmt}' nao suportado. Use 'md'.")
-        return False, {"error": f"formato '{fmt}' não suportado"}
+    fmt = parsed["format"]
 
     try:
         url = _driver.current_url

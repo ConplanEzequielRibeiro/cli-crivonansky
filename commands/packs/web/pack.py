@@ -1,5 +1,6 @@
 """Pack ``/web``: conversão de páginas web em Markdown."""
 
+from core.packs.args import Action, Option
 from core.packs.manifest import PackManifest, SubCommand
 
 PACK = PackManifest(
@@ -9,14 +10,30 @@ PACK = PackManifest(
     EXTRAS=("requests", "beautifulsoup4", "markdownify", "selenium"),
     SUBS={
         "convert": SubCommand(
-            "--site <url> [--format md]",
+            "",
             "commands.packs.web.handlers.convert:run",
             "Faz scraping de uma URL e grava o conteúdo em Markdown",
+            options=(
+                Option("site", type="url", required=True, metavar="url"),
+                Option("format", default="md", choices=("md",)),
+            ),
         ),
         "capture": SubCommand(
-            "start | capture | stop [--format md]",
+            "",
             "commands.packs.web.handlers.capture:run",
             "Abre um Chrome controlado e captura a página atual",
+            default_action="capture",
+            actions=(
+                Action("start", "Inicia o Chrome controlado"),
+                Action(
+                    "capture",
+                    "Captura a página atual",
+                    options=(
+                        Option("format", default="md", choices=("md",)),
+                    ),
+                ),
+                Action("stop", "Encerra o Chrome"),
+            ),
         ),
     },
 )

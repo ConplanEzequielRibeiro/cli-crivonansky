@@ -3,19 +3,9 @@
 from core.packs.helpers.markdown import page_to_markdown, save_markdown
 
 
-def run(pack, args):
-    parsed = pack.parse_args(args)
-
-    url = parsed.get("site")
-    fmt = parsed.get("format", "md")
-
-    if not url:
-        print("[erro] Informe a URL do site (--site <url>)")
-        return False, {"error": "informe a URL do site"}
-
-    if fmt != "md":
-        print(f"[erro] Formato '{fmt}' nao suportado. Use 'md'.")
-        return False, {"error": f"formato '{fmt}' não suportado"}
+def run(pack, parsed):
+    url = parsed["site"]
+    fmt = parsed["format"]
 
     try:
         import requests

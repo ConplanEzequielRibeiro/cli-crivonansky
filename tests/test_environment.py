@@ -5,7 +5,13 @@ import json
 import pytest
 
 from commands.packs.docker.handlers import env
+from commands.packs.docker.pack import PACK
 from core.packs import config as conf
+from core.packs.args import parse
+
+
+def _run(argv):
+    return env.run(None, parse(PACK.SUBS["env"], argv))
 
 
 @pytest.fixture
@@ -16,7 +22,7 @@ def config_file(tmp_path, monkeypatch):
 
 
 def test_init_creates_the_section_in_the_local_overlay(config_file, capsys):
-    ok, data = env.run(None, ["init"])
+    ok, data = _run(["init"])
 
     local = config_file.with_name("crivonansky.local.json")
     assert ok is True
@@ -37,7 +43,7 @@ def test_init_keeps_existing_environments_without_force(config_file, capsys):
         json.dumps({"docker": {"environments": existing}}), encoding="utf-8"
     )
 
-    ok, data = env.run(None, ["init"])
+    ok, data = _run(["init"])
 
     assert ok is False
     assert "já existe" in data["error"]
@@ -58,7 +64,7 @@ def test_init_force_overwrites_and_preserves_other_sections(config_file):
         encoding="utf-8",
     )
 
-    ok, _ = env.run(None, ["init", "--force"])
+    ok, _ = _run(["init", "--force"])
 
     assert ok is True
     payload = json.loads(local.read_text(encoding="utf-8"))
@@ -67,7 +73,7 @@ def test_init_force_overwrites_and_preserves_other_sections(config_file):
 
 
 def test_list_suggests_init_when_no_environments(config_file, capsys):
-    ok, data = env.run(None, ["list"])
+    ok, data = _run(["list"])
 
     assert ok is True
     assert data == {"environments": {}}
@@ -80,7 +86,7 @@ def test_list_reads_the_section(config_file):
         encoding="utf-8",
     )
 
-    ok, data = env.run(None, ["list"])
+    ok, data = _run(["list"])
 
     assert ok is True
     assert data == {"environments": {"dev": "MISSING"}}
@@ -92,7 +98,7 @@ def test_start_rejects_unknown_environment(config_file):
         encoding="utf-8",
     )
 
-    ok, data = env.run(None, ["start", "nao-existe"])
+    ok, data = _run(["start", "--env", "nao-existe"])
 
     assert ok is False
     assert data["invalid_envs"] == ["nao-existe"]

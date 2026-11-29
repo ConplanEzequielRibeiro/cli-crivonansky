@@ -3,13 +3,8 @@
 from core.packs.helpers.proc import docker_exists, ps_launch
 
 
-def run(pack, args):
-    if not args:
-        print("Erro: informe o nome do container")
-        print("Uso: /docker shell <container_name>")
-        return False, {"error": "informe o nome do container"}
-
-    container_name = args[0]
+def run(pack, parsed):
+    container_name = parsed["container"]
 
     exists, error = docker_exists(container_name)
 

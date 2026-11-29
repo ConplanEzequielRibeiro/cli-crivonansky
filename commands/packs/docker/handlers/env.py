@@ -17,36 +17,18 @@ from core.packs.helpers.proc import combine_output, ps_launch, run_capture
 SAMPLE_ENVIRONMENTS = {"meu-projeto": "C:/caminho/para/o/docker-compose.yml"}
 
 
-def run(pack, args):
+def run(pack, parsed):
     environments = docker_environments()
-
-    if not args:
-        _print_usage(environments)
-        return False, {"error": "uso incompleto"}
-
-    action = args[0].lower()
+    action = parsed.action
 
     if action == "list":
-        data = _list_environments(environments, only_running="--running" in args)
+        data = _list_environments(environments, only_running=parsed["running"])
         return True, {"environments": data}
 
     if action == "init":
-        return _init(force="--force" in args)
+        return _init(force=parsed["force"])
 
-    if action not in ("start", "stop"):
-        print(f"[red]Ação inválida: {action}[/red]")
-        _print_usage(environments)
-        return False, {"error": f"ação inválida: {action}"}
-
-    if len(args) < 2:
-        _print_usage(environments)
-        return False, {"error": "uso incompleto"}
-
-    envs = [arg.lower() for arg in args[1:] if not arg.startswith("--")]
-    if not envs:
-        _print_usage(environments)
-        return False, {"error": "nenhum ambiente informado"}
-
+    envs = [name.lower() for name in parsed["env"]]
     invalid_envs = [env for env in envs if env not in environments]
 
     if invalid_envs:
@@ -209,16 +191,6 @@ def _get_env_status_from_containers(containers):
             return "RUNNING"
 
     return "STOPPED"
-
-
-def _print_usage(environments) -> None:
-    print("Uso:")
-    print("  docker env list")
-    print("  docker env list --running")
-    print("  docker env start <env> [env2 ...]")
-    print("  docker env stop <env> [env2 ...]")
-    print("  docker env init [--force]")
-    _print_available_envs(environments)
 
 
 def _print_available_envs(environments) -> None:

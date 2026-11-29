@@ -134,7 +134,23 @@ def test_web_convert_requires_a_url(executor):
     ok, data, _ = _run(executor, "/web convert")
 
     assert ok is False
-    assert data["error"] == "informe a URL do site"
+    assert data["kind"] == "missing_required"
+    assert data["missing"] == ["site"]
+
+
+def test_web_convert_rejects_unsupported_format(executor):
+    ok, data, _ = _run(executor, "/web convert --site http://x --format pdf")
+
+    assert ok is False
+    assert data["kind"] == "invalid_value"
+    assert data["choices"] == ["md"]
+
+
+def test_web_convert_rejects_positional_url(executor):
+    ok, data, _ = _run(executor, "/web convert http://x")
+
+    assert ok is False
+    assert data["kind"] == "unexpected_argument"
 
 
 def test_llm_send_requires_a_prompt(executor):
@@ -148,7 +164,9 @@ def test_web_capture_help_shows_the_subcommands(executor):
     ok, data, output = _run(executor, "/web capture --help")
 
     assert ok is True and data == {"help": True}
-    assert "/web capture start | capture | stop [--format md]" in output
+    assert "/web capture start" in output
+    assert "/web capture capture [--format <valor>]" in output
+    assert "/web capture stop" in output
 
 
 def test_dev_plugin_generates_a_pack_scaffold(executor, tmp_path, monkeypatch):

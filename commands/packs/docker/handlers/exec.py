@@ -5,19 +5,9 @@ from rich.markup import escape
 from core.packs.helpers.proc import combine_output, docker_exec, docker_state
 
 
-def run(pack, args):
-    parsed = pack.parse_args(args)
-
-    container = parsed.get("container")
-    command = parsed.get("command")
-
-    if not container:
-        print("[erro] Informe o container (--container <container>)")
-        return False, {"error": "informe o container"}
-
-    if not command:
-        print("[erro] Informe o comando (--command \"<comando>\")")
-        return False, {"error": "informe o comando"}
+def run(pack, parsed):
+    container = parsed["container"]
+    command = parsed["command"]
 
     state, error = docker_state(container)
 
