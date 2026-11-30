@@ -7,6 +7,7 @@ mapper de propósito — o CLI precisa funcionar sem PyYAML/sqlglot instalados.
 """
 
 import json
+import os
 import uuid
 
 # Mesmo limite usado pelo mapper para o texto que vai ao clipboard.
@@ -69,6 +70,13 @@ def format_result(
 
 def copy_to_clipboard(text: str) -> bool:
     """Copia o bloco; sem pyperclip (ou sem clipboard) apenas ignora."""
+    if os.environ.get("CRIVONANSKY_NO_CLIPBOARD", "").strip().lower() in {
+        "1",
+        "true",
+        "yes",
+        "on",
+    }:
+        return False
     try:
         import pyperclip
 

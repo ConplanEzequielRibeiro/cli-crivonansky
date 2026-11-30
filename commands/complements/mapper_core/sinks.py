@@ -14,11 +14,22 @@ def join_results(results: list[dict]) -> str:
     return "\n\n".join(text for text in texts if text)
 
 
+def _no_clipboard() -> bool:
+    return os.environ.get("CRIVONANSKY_NO_CLIPBOARD", "").strip().lower() in {
+        "1",
+        "true",
+        "yes",
+        "on",
+    }
+
+
 def emit(text: str, sinks: list[str], file_path: str | None = None) -> None:
     for sink in sinks:
         if sink == "stdout":
             print(text)
         elif sink == "clipboard":
+            if _no_clipboard():
+                continue
             try:
                 import pyperclip
 

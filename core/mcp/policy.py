@@ -92,11 +92,19 @@ BUILTIN = {
         "default": "write",
         "read_when": ["list", "search", "ask", "serve status"],
     },
+    "/watcher": {
+        "default": "denied",
+        "read_when": ["list", "clip status", "folder status"],
+        "write_when": ["clip stop", "folder stop"],
+        "reason": "observa clipboard/pasta e executa blocos; só o usuário inicia",
+    },
 }
 
 FIXED_REASONS = {
     "docker-shell": "terminal interativo: só o usuário",
     "dev-watch": "`watch` bloqueia até ser interrompido",
+    "watcher-start": "inicia um observador que executa conteúdo externo; só o usuário",
+    "watcher-run": "executa blocos externos uma vez; use o MCP para comandos pontuais",
 }
 
 
@@ -119,6 +127,15 @@ def _fixed_denial(key: str, args: list[str] | None = None) -> str | None:
         return FIXED_REASONS["docker-shell"]
     if key == "/dev" and lowered[:2] == ["run", "watch"]:
         return FIXED_REASONS["dev-watch"]
+    if key == "/watcher":
+        if lowered[:1] == ["run"]:
+            return FIXED_REASONS["watcher-run"]
+        if (
+            len(lowered) >= 2
+            and lowered[0] in ("clip", "folder")
+            and lowered[1] == "start"
+        ):
+            return FIXED_REASONS["watcher-start"]
     return None
 
 

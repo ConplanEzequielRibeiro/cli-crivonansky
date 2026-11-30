@@ -264,12 +264,10 @@ def _load_sources(node: dict, base: str) -> dict[str, SourceConfig]:
     return dict(sorted(result.items()))
 
 
-def load_settings(config: dict | None = None) -> Settings:
-    """Configuração efetiva (base + overlay), com defaults."""
-    node = section(config)
+def _settings_from_node(
+    node: dict, sources: dict[str, SourceConfig]
+) -> Settings:
     base = config_base_dir()
-    sources = _load_sources(node, base)
-
     configured_default = str(node.get("default") or "").strip()
     if configured_default:
         default = configured_default
@@ -297,6 +295,18 @@ def load_settings(config: dict | None = None) -> Settings:
         deny_patterns=_as_list(node.get("deny_patterns")),
         sources=sources,
     )
+
+
+def load_settings(config: dict | None = None) -> Settings:
+    """Configuração efetiva (base + overlay), com defaults e fontes."""
+    node = section(config)
+    return _settings_from_node(node, _load_sources(node, config_base_dir()))
+
+
+def load_execution_settings(config: dict | None = None) -> Settings:
+    """Flags de execução sem validar as fontes (usado por ``/watcher run``)."""
+    node = section(config)
+    return _settings_from_node(node, {})
 
 
 # ---------------------------------------------------------------------------

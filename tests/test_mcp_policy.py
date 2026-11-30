@@ -36,6 +36,22 @@ def test_builtin_denied_and_destructive():
     assert classify("/db", ["tools", "--optimize", "dump.sql"], {}).intent == "write"
 
 
+def test_watcher_reads_and_writes():
+    assert classify("/watcher", ["list"], {}).intent == "read"
+    assert classify("/watcher", ["clip", "status"], {}).intent == "read"
+    assert classify("/watcher", ["folder", "status"], {}).intent == "read"
+    assert classify("/watcher", ["clip", "stop"], {}).intent == "write"
+    assert classify("/watcher", ["folder", "stop"], {}).intent == "write"
+
+
+def test_watcher_start_and_run_are_fixed_denials():
+    config = _cfg(commands={"/watcher": "read"}, allow_write=True)
+    assert classify("/watcher", ["clip", "start"], config).intent == "denied"
+    assert classify("/watcher", ["folder", "start"], config).intent == "denied"
+    assert classify("/watcher", ["run", "--text", "x"], config).intent == "denied"
+    assert classify("/watcher", ["list"], config).intent == "read"
+
+
 def test_fixed_denials_cannot_be_released_by_config():
     config = _cfg(commands={"/docker": "read", "/dev": "read"})
     assert classify("/docker", ["shell", "php"], config).intent == "denied"
