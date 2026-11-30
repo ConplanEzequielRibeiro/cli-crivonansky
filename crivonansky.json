@@ -34,5 +34,24 @@
     "top_k": 5,
     "timeout": 60,
     "sources": {}
+  },
+  "watcher": {
+    "default": "clip",
+    "workspace": "commands/complements/watcher/workspace",
+    "allow_write": false,
+    "allow_destructive": false,
+    "allow_commands": [],
+    "redact": true,
+    "timeout": 120,
+    "max_chars": 20000,
+    "deny_patterns": [],
+    "sources": {
+      "clip": {
+        "type": "clipboard",
+        "interval_ms": 700,
+        "max_commands": 20,
+        "max_chars": 200000
+      }
+    }
   }
 }

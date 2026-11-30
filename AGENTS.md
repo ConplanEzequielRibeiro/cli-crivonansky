@@ -5,7 +5,7 @@
 - Entry: `crivonansky.py` — bootstraps registry, context, loader, executor (via `core/bootstrap.py:build_executor()`), then launches TUI.
 - REST API entry: `api_server.py` — FastAPI server exposing command execution over HTTP. Run via `python api_server.py` (or `.\api.ps1` which activates `.venv` first). Options: `--host` (default `127.0.0.1`), `--port` (default `8000`), `--reload`.
 - Run: `python crivonansky.py` (or `.\run.ps1` which activates `.venv` first).
-- Dependencies: `pip install -r requirements.txt` (Python 3.10+); extras: `requirements-web.txt` (`/web`), `requirements-llm.txt` (`/llm`), `requirements-all.txt`, `requirements-dev.txt` (tests).
+- Dependencies: `pip install -r requirements.txt` (Python 3.10+); extras: `requirements-web.txt` (`/web`), `requirements-llm.txt` (`/llm`), `requirements-mapper.txt` (`/mapper`), `requirements-watcher.txt` (`/watcher`), `requirements-all.txt`, `requirements-dev.txt` (tests).
 
 ## Architecture
 
@@ -30,6 +30,7 @@
 | `/llm` | `commands/packs/llm/pack.py` | Envia prompt para o CapoeiraHost (`send --prompt`) |
 | `/mapper` | `commands/packs/mapper/pack.py` | Pack único de **mapeamento** (`code:*`, `db:*`, `context:pack`, `knowledge:verify`, `audit:*`, `graph:stats`) + lifecycle (`install`, `prepare`, `config`), `ask`, `hooks` e relatórios. Biblioteca em `commands/complements/mapper{,_core}/` |
 | `/rag` | `commands/packs/rag/pack.py` | Cliente multi-fonte de RAG: `list`, `import`, `sync`, `search`, `serve` e `ask`. Biblioteca em `commands/complements/rag_core/` |
+| `/watcher` | `commands/packs/watcher/pack.py` | Observadores genéricos: `list`, `clip` (`start\|stop\|status`), `folder` (`start\|stop\|status`) e `run`. Executa blocos `crivonansky` com a política global do MCP. Biblioteca em `commands/complements/watcher_core/` |
 
 ## Mapper plugin (`/mapper`)
 
@@ -185,6 +186,49 @@ Notes:
   everything else is `write` (`core/mcp/policy.py`).
 - Tests: `python -m pytest tests/test_packs_rag.py -q`.
 
+## Watcher plugin (`/watcher`)
+
+Observadores genéricos que executam comandos do CLI a partir de blocos
+`crivonansky`. A entrega inicial cobre **clipboard** e **pasta**; o loop e as
+fontes são desacoplados para permitir novas origens depois.
+
+| File | Responsibility |
+|---|---|
+| `commands/packs/watcher/pack.py` + `handlers/` | Entrada do `/watcher`: `list`, `clip`, `folder` e `run` |
+| `commands/complements/watcher_core/config.py` | Seção `watcher`, presets, paths do workspace e serialização do spec |
+| `commands/complements/watcher_core/blocks.py` | Extração/parsing dos fences `crivonansky` (linhas de comando; sem YAML) |
+| `commands/complements/watcher_core/sources.py` | `ClipboardSource` e `FolderSource` (polling, settle, include/exclude) |
+| `commands/complements/watcher_core/rules.py` | Regras `blocks`/`command`/`ignore` e placeholders `{file}`, `{file_q}`, ... |
+| `commands/complements/watcher_core/executor.py` | Política global, injeção de `--yes`/`--no-clipboard`, subprocesso, redact |
+| `commands/complements/watcher_core/loop.py` | Loop, dedupe, estado, logs e resultado no clipboard (opt-in) |
+| `commands/complements/watcher_core/process.py`, `daemon.py` | Processo destacado, PID/stop/log, `--foreground` e `status` |
+| `requirements-watcher.txt` | `pyperclip` (somente para o clipboard) |
+
+Contrato:
+
+```text
+/watcher list [--check]
+/watcher clip   start|stop|status [...]
+/watcher folder start|stop|status [...]
+/watcher run    (--text ... | --file ... | --clipboard) [--dry-run] [--max-commands N]
+```
+
+- Blocos são **linhas de comando** (`/docker env list`), não o YAML antigo de
+  `harness: 1 / task:`; não há shell.
+- `start` sobe um processo destacado por padrão (`--foreground` para depuração);
+  PID, stop file, spec e logs ficam em `commands/complements/watcher/workspace/`
+  (gitignored), com `runs/` e `state/`.
+- `clip` ignora o conteúdo inicial do clipboard e blocos `crivonansky-result`;
+  `folder` espera `settle_ms`, aplica a primeira regra e nunca move/apaga arquivos.
+- Escrita é bloqueada por padrão: `read` executa; `write` exige
+  `watcher.allow_write`; `destructive` exige também `watcher.allow_destructive`;
+  `denied` nunca executa. `--yes` não vem do bloco.
+- Filhos recebem `CRIVONANSKY_NO_CLIPBOARD=1`; o resultado do watcher só volta ao
+  clipboard com `write_result=true` na fonte.
+- MCP (`core/mcp/policy.py`): `list`/`clip status`/`folder status` são `read`,
+  `stop` é `write`; `start` e `run` são bloqueios fixos.
+- Testes: `python -m pytest tests/test_watcher_core.py tests/test_watcher_executor.py tests/test_watcher_loop.py tests/test_packs_watcher.py -q`.
+
 ## REST API (`api_server.py`)
 
 FastAPI server that executes CLI commands over HTTP.
@@ -271,7 +315,7 @@ def rebuild():
 - **Plugin discovery**: any `.py` in `commands/` with a class inheriting `Command` (not `Command` itself) is auto-loaded. Subdirs like `commands/complements/` are NOT auto-discovered; `commands/packs/*/pack.py` is discovered separately by `core/packs/registry.py`.
 - **New commands are packs, not loose plugins**: `commands/*.py` is frozen (`help.py` is the only loose plugin). Create `commands/packs/<nome>/{pack.py,handlers/*.py}`; `pack.py` exposes `PACK = PackManifest(...)` and handlers implement `def run(pack, args) -> (bool, dict | None)`. The mapper follows the same rule: `/mapper` is a single pack in `commands/packs/mapper/`, with the library in `commands/complements/mapper{,_core}/`.
 - **Pack attributes**: `owns_help = True` makes the dispatcher own `--help` (per-subcommand help). Old command names were **removed** (no alias window): scripts and runfiles must use the pack form (`/docker env`, `/dev run`, `/desktop apps`).
-- **Config files**: packs read the single `crivonansky.json` via `core/packs/config.py` (env `CRIVONANSKY_CONFIG`, overlay `crivonansky.local.json`, gitignored). There is no legacy fallback for `docker.environments`, `desktop.workspaces`, `desktop.metrics_file` and `desktop.apps` — they live only there. The mapper uses the `mapper:` section of the same file (install writes it to the local overlay); `workspace/harness.yaml` is still read as a legacy fallback when that section is absent. `/rag` reads `rag.sources` from the same file; endpoints/paths are machine data and belong in the local overlay.
+- **Config files**: packs read the single `crivonansky.json` via `core/packs/config.py` (env `CRIVONANSKY_CONFIG`, overlay `crivonansky.local.json`, gitignored). There is no legacy fallback for `docker.environments`, `desktop.workspaces`, `desktop.metrics_file` and `desktop.apps` — they live only there. The mapper uses the `mapper:` section of the same file (install writes it to the local overlay); `workspace/harness.yaml` is still read as a legacy fallback when that section is absent. `/rag` reads `rag.sources` from the same file; endpoints/paths are machine data and belong in the local overlay. `/watcher` reads `watcher.sources` (clipboard/folder, rules and machine paths) from the same file.
 - **`--help` / `-h`**: intercepted by `CommandExecutor` before `execute()` unless `command.owns_help` is true (packs handle it themselves). Plugins override `help_text` class attribute to customize.
 - **`execute` return contract**: every `execute(args)` must `return (sucesso: bool, dados: dict | None)`. `True` = success, `False` = failure; `dados` is an optional dict with developer-defined info. No code path may return `None` (the executor defensively treats `None` as `(True, None)`). The executor stores the tuple in `executor.last_result` for programmatic use.
 - **Parameters**: every parameter is named (`--option value` or `--option=value`); the only positional token is the action/verb (`env start`, `task report`) or the mapper task. Kebab-case on the command line, snake_case in the dict. Booleans accept `--flag`, `--no-flag` and `--flag=false`. `--option=value` is required when the value starts with `--`. Schema in `SubCommand.options`/`actions`; validation and typed coercion in `core/packs/args.py`. Mapper task parameters are declared in `TaskSpec.required`/`optional` and parsed by `commands/complements/mapper_core/args.py`; the `run` subcommand uses `SubCommand(passthrough=True)` and receives the raw argv.
@@ -301,5 +345,5 @@ def rebuild():
 
 | File | Used by |
 |---|---|
-| `crivonansky.json` | Config única dos packs (`docker.environments`, `desktop.workspaces`, `desktop.metrics_file`, `desktop.apps`, `mapper`, ...); env `CRIVONANSKY_CONFIG` |
+| `crivonansky.json` | Config única dos packs (`docker.environments`, `desktop.workspaces`, `desktop.metrics_file`, `desktop.apps`, `mapper`, `rag`, `watcher`, ...); env `CRIVONANSKY_CONFIG` |
 | `crivonansky.local.json` | Overlay local (gitignored) — paths/valores da máquina, merge profundo sobre o base |

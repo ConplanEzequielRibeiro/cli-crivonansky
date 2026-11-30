@@ -3,3 +3,4 @@
 -r requirements-llm.txt
 -r requirements-mapper.txt
 -r requirements-rag.txt
+-r requirements-watcher.txt

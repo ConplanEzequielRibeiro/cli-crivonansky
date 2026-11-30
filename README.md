@@ -41,6 +41,7 @@ pip install -r requirements-web.txt       # /web (convert + capture)
 pip install -r requirements-llm.txt       # /llm send
 pip install -r requirements-mapper.txt   # /mapper (PyYAML, sqlglot, pyperclip)
 pip install -r requirements-rag.txt      # /rag (sem dependências; cliente HTTP do backend)
+pip install -r requirements-watcher.txt  # /watcher (pyperclip; pasta usa só a stdlib)
 
 # ou tudo de uma vez
 pip install -r requirements-all.txt
@@ -105,12 +106,13 @@ Opções: `--host` (default `127.0.0.1`), `--port` (default `8000`), `--reload` 
 | `/llm` | Envia um prompt para um LLM via API do [CapoeiraHost](https://github.com/ezequielrribeiro/capoeira-host) (`send --prompt`) |
 | `/mapper` | Pack de **mapeamento** de código-fonte e banco (`code:*`, `db:*`, `context:pack`, `knowledge:verify`, `audit:*`, `graph:stats`), ciclo de vida (`install`, `prepare`, `config`), `ask`, `hooks` e relatórios (`run`, `tasks`, `runs`, `prompt`) |
 | `/rag` | Cliente multi-fonte de RAG: `list`, `import`, `sync`, `search`, `serve` (`start`, `stop`, `status`) e `ask` |
+| `/watcher` | Observadores genéricos de clipboard e pasta: `list`, `clip` e `folder` (`start`, `stop`, `status`) e `run`; executa blocos `crivonansky` com a política do MCP |
 
 ### Packs de domínio
 
-`/docker`, `/db`, `/web`, `/dev`, `/llm`, `/desktop` e `/rag` agrupam comandos por
-domínio: **um comando, vários subcomandos**, com os handlers importados só quando
-usados. Os nomes
+`/docker`, `/db`, `/web`, `/dev`, `/llm`, `/desktop`, `/rag` e `/watcher` agrupam
+comandos por domínio: **um comando, vários subcomandos**, com os handlers importados só
+quando usados. Os nomes
 antigos (`/environment`, `/docker-container-run`, `/container-terminal`, `/db-tools`,
 `/convert-site`, `/site-capture`, `/run`, `/run-git-cmd`, `/generate-plugin`,
 `/send-capoeira-host`, `/load-app`, `/task`, `/metrics-report`) **foram removidos** —
@@ -260,6 +262,38 @@ O staging e os logs ficam em `commands/complements/rag/workspace/` (gitignored).
 backend mantém o próprio venv e `requirements.txt`; `requirements-rag.txt` documenta a
 fronteira e não adiciona dependências ao interpretador do CLI.
 
+### Watcher (`/watcher`)
+
+Observador genérico de eventos que executa comandos do CLI a partir de blocos
+`crivonansky`. A entrega inicial cobre clipboard e pasta:
+
+````text
+```crivonansky
+# comentário
+/docker env list
+/mapper run code:search --pattern=alugar
+```
+````
+
+```text
+/watcher list [--check]
+/watcher clip   start|stop|status [--name clip] [--foreground] [--dry-run]
+/watcher folder start|stop|status [--path <dir>] [--include "*.md,*.txt"]
+                                   [--settle-ms N] [--include-existing] [--foreground]
+/watcher run    (--text "..." | --file <caminho> | --clipboard) [--dry-run]
+```
+
+- O bloco contém **linhas de comando** (uma por linha); não há shell, pipes nem YAML.
+- `clip` ignora o conteúdo inicial e blocos `crivonansky-result`; `folder` espera o
+  arquivo estabilizar e aplica regras `blocks`, `command` ou `ignore`.
+- A execução usa a política global do MCP: `read` roda; `write` exige
+  `watcher.allow_write`; `destructive` exige também `watcher.allow_destructive`;
+  `denied` nunca roda. `--yes` não vem do bloco.
+- O observador roda como processo destacado (`--foreground` para depurar); PID, stop
+  file e logs ficam em `commands/complements/watcher/workspace/` (gitignored).
+- Configuração em `watcher.sources` do `crivonansky.json` (dados da máquina no
+  `crivonansky.local.json`); `pyperclip` é necessário apenas para o clipboard.
+
 ### Comandos utilitários
 
 ```bash
@@ -325,14 +359,16 @@ crivonansky/
 │       ├── web/           # /web convert|capture
 │       ├── dev/           # /dev run|git|plugin
 │       ├── llm/           # /llm send
-│       └── rag/           # /rag list|import|sync|search|serve|ask
+│       ├── rag/           # /rag list|import|sync|search|serve|ask
+│       └── watcher/       # /watcher list|clip|folder|run
 ├── commands/complements/  # Dependências internas (não auto-descobertas)
 │   ├── task_plugin/
 │   ├── db_tools_plugin/
 │   ├── load_app_plugin/
 │   ├── work_analysis.py
 │   ├── mapper/           # Plugin autocontido (install, fixture, workspace)
-│   └── rag_core/         # Biblioteca do /rag (config, HTTP, import, serve, prompt)
+│   ├── rag_core/         # Biblioteca do /rag (config, HTTP, import, serve, prompt)
+│   └── watcher_core/     # Biblioteca do /watcher (fontes, regras, executor, loop)
 ├── tui_app.py             # Interface TUI (Textual)
 ├── tui_log.py             # Widget de output (wrap, reflow, busca, export)
 ├── tui_logo.py            # Arte em caracteres do banner inicial
@@ -347,6 +383,7 @@ crivonansky/
 ├── requirements-llm.txt   # Extra /llm
 ├── requirements-mapper.txt # Extra /mapper (no interpretador do CLI)
 ├── requirements-rag.txt    # Extra /rag (cliente HTTP; backend tem venv próprio)
+├── requirements-watcher.txt # Extra /watcher (pyperclip; pasta usa só a stdlib)
 ├── requirements-all.txt   # Base + extras
 └── requirements-dev.txt   # Base + extras + pytest
 ```
