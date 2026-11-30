@@ -128,10 +128,24 @@ def root_section_exists() -> bool:
         return False
 
 
+def _is_root_config(path: str) -> bool:
+    """``path`` é o ``crivonansky.json`` da raiz (que tem overlay local)?"""
+    try:
+        return os.path.abspath(path) == os.path.abspath(_root_config_path())
+    except Exception:  # noqa: BLE001 - config raiz é opcional
+        return False
+
+
 def load_config(path: str | None = None) -> dict:
     if path:
         if not os.path.isfile(path):
             raise ConfigError(f"configuração não encontrada: {path}")
+        # O caminho explícito da config raiz também precisa do overlay local
+        # (``crivonansky.local.json``), onde a seção ``mapper`` costuma ficar.
+        if _is_root_config(path):
+            data = _from_root_config()
+            if data is not None:
+                return data
         return _from_file(path)
 
     env = _env("MAPPER_CONFIG", "MAPPER_CONFIG")

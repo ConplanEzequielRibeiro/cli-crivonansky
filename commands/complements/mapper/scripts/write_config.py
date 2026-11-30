@@ -10,7 +10,10 @@ import sys
 from pathlib import Path
 
 PLUGIN_ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(PLUGIN_ROOT))
+REPO_ROOT = PLUGIN_ROOT.parents[2]  # raiz do repositorio (pacote ``core``)
+for _path in (REPO_ROOT, PLUGIN_ROOT):
+    if str(_path) not in sys.path:
+        sys.path.insert(0, str(_path))
 
 from config_template import write_default_config  # noqa: E402
 
