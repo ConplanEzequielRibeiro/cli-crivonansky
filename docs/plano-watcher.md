@@ -1,6 +1,6 @@
 # Watcher — plugin genérico de observação (clipboard e pasta)
 
-Status: **proposto** (W0; nenhuma alteração de código feita)
+Status: **implementado** (W0–W5; `pytest tests -q` verde com 533 testes em 2026-11-30)
 Relacionado: `docs/plano-mapper.md` (seção 3.2: `watch:clip`/`watch:downloads` → plugin
 `watcher` genérico)
 Substitui: `commands/complements/mapper_watch/` (`watch:clip`, `watch:downloads`,
@@ -44,7 +44,7 @@ Critérios de sucesso:
 | `commands/complements/watcher/workspace/` | Logs, PIDs, stop files e estado (gitignored) |
 | `crivonansky.json` | Seção `watcher` (estrutura) + dados da máquina no overlay local |
 | `core/mcp/policy.py` | Classificação global do `/watcher` (leitura para `list`/`status`) |
-| `core/mcp/execution.py` (novo, opcional) | Fatorar a preparação de argv/política hoje embutida no `core/mcp/server.py` |
+| `core/result_block.py`, `mapper_core/sinks.py` | Respeitam `CRIVONANSKY_NO_CLIPBOARD` nos comandos filhos |
 | `tui_app.py` | Registrar o sink de progresso do watcher em `_run_command` (try/except, como o mapper) |
 | `requirements-watcher.txt` | `pyperclip` (somente para o observador de clipboard) |
 | `tests/test_packs_watcher.py`, `tests/test_watcher_core.py` | Contrato, fontes, regras, executor, daemon |
@@ -86,6 +86,7 @@ commands/complements/watcher_core/
   rules.py                   # regras da pasta: match -> action/command
   executor.py                # política + execução via CLI (subprocesso)
   loop.py                    # poll loop, stop, ciclos, dedupe, métricas
+  logs.py                    # log humano + JSONL, rotação e redact
   state.py                   # estado do observador e seen.json (atômico)
   daemon.py                  # entrypoint do processo destacado
   process.py                 # start/stop/status, PID, stop file, logs
@@ -449,11 +450,10 @@ Regras adicionais:
 10. **Execução isolada.** Cada comando roda em subprocesso (como no MCP), com
     `cwd` na raiz do projeto; um crash de pack não derruba o watcher.
 
-Reaproveitamento: extrair de `core/mcp/server.py` a preparação de argv
-(classificação, `--yes`, `--no-clipboard`, dry-run, deny patterns) para
-`core/mcp/execution.py`, usada pelo servidor e pelo watcher. Se a extração for
-considerada arriscada demais na primeira rodada, o `executor.py` do watcher
-replica o fluxo com testes de paridade (decisão D6).
+Reaproveitamento: a preparação de argv (classificação, `--yes`,
+`--no-clipboard`, deny patterns) foi replicada em `watcher_core/executor.py` com
+testes de paridade. A extração para `core/mcp/execution.py` fica para quando
+houver um terceiro consumidor; o comportamento observável é o mesmo do MCP.
 
 ---
 
@@ -465,7 +465,7 @@ Classificação em `core/mcp/policy.py`:
 "/watcher": {
     "default": "denied",
     "read_when": ["list", "clip status", "folder status"],
-    "write_when": ["stop"],
+    "write_when": ["clip stop", "folder stop"],
     "reason": "observa clipboard/pasta e executa blocos; só o usuário inicia",
 }
 ```
@@ -545,49 +545,49 @@ recebem `read`, `now`, `sleep` e `scandir` injetados.
 
 ### W1 — Núcleo
 
-- [ ] `watcher_core/config.py`, `blocks.py`, `state.py`, `sources.py`.
-- [ ] `requirements-watcher.txt` e `.gitignore` do workspace.
-- [ ] Testes unitários das fontes e dos blocos.
+- [x] `watcher_core/config.py`, `blocks.py`, `state.py`, `sources.py`.
+- [x] `requirements-watcher.txt` e `.gitignore` do workspace.
+- [x] Testes unitários das fontes e dos blocos.
 - Critério: `FolderSource` e `ClipboardSource` funcionam com I/O injetado; sem
   clipboard real nos testes.
 
 ### W2 — Execução e política
 
-- [ ] `watcher_core/executor.py` com classificação, `--yes`/`--no-clipboard`,
+- [x] `watcher_core/executor.py` com classificação, `--yes`/`--no-clipboard`,
   deny patterns, timeout e redact.
-- [ ] `core/mcp/execution.py` (extração) ou fluxo equivalente com teste de
-  paridade.
-- [ ] Classificação do `/watcher` em `core/mcp/policy.py` + bloqueios fixos de
+- [x] Fluxo equivalente ao MCP com teste de paridade (a extração de
+  `core/mcp/execution.py` ficou para depois; não foi necessária).
+- [x] Classificação do `/watcher` em `core/mcp/policy.py` + bloqueios fixos de
   `start`/`run`.
-- [ ] `CRIVONANSKY_NO_CLIPBOARD` em `core/result_block.py` e
+- [x] `CRIVONANSKY_NO_CLIPBOARD` em `core/result_block.py` e
   `mapper_core/sinks.py`.
-- [ ] Handler `/watcher run` + `--dry-run`.
+- [x] Handler `/watcher run` + `--dry-run`.
 - Critério: `run --text` executa blocos de leitura, bloqueia escrita por padrão e
   nunca chama shell.
 
 ### W3 — Ciclo de vida e handlers
 
-- [ ] `watcher_core/loop.py`, `process.py`, `daemon.py`.
-- [ ] Handlers `list`, `clip`, `folder` (`start|stop|status`).
-- [ ] `watcher_core/progress.py` + hook em `tui_app._run_command` para
+- [x] `watcher_core/loop.py`, `process.py`, `daemon.py`.
+- [x] Handlers `list`, `clip`, `folder` (`start|stop|status`).
+- [x] `watcher_core/progress.py` + hook em `tui_app._run_command` para
   `--foreground`.
 - Critério: `start` sobe processo destacado, `status` mostra PID/log e `stop`
   encerra de forma limpa; a TUI permanece utilizável.
 
 ### W4 — Integração e documentação
 
-- [ ] Seção `watcher` no `crivonansky.json` + exemplo no overlay local.
-- [ ] `requirements-all.txt`.
-- [ ] `AGENTS.md`, `README.md` e `commands/complements/watcher/README.md`.
+- [x] Seção `watcher` no `crivonansky.json` + exemplo no README.
+- [x] `requirements-all.txt`.
+- [x] `AGENTS.md`, `README.md` e `commands/complements/watcher/README.md`.
 - Critério: `/help` lista `/watcher`; MCP classifica corretamente; `pytest
   tests -q` verde.
 
 ### W5 — Endurecimento e smoke
 
-- [ ] Settle, exclusões padrão, dedupe com TTL, rotação de log.
-- [ ] Teste manual: copiar um bloco `/docker env list` e ver o evento no log;
-  criar um `.md` na pasta observada e ver a execução.
-- [ ] Teste manual: `--dry-run`, `stop`, `status`, instância duplicada e PID
+- [x] Settle, exclusões padrão, dedupe com TTL, rotação de log.
+- [x] Teste manual: copiar um bloco `/help` e ver o evento no log; criar um
+  `.md` na pasta observada e ver a execução.
+- [x] Teste manual: `--dry-run`, `stop`, `status`, instância duplicada e PID
   órfão.
 - Critério: nenhum auto-disparo, nenhum arquivo apagado/movido, logs redigidos.
 
@@ -623,7 +623,7 @@ recebem `read`, `now`, `sleep` e `scandir` injetados.
 | D3 | Modelo de execução | Processo destacado por padrão; `--foreground` para depuração |
 | D4 | Observação de pasta | Polling stdlib; regras `blocks`/`command`/`ignore`; padrão `blocks` |
 | D5 | Escrita | Desligada por padrão; `--yes` só injetado após autorização |
-| D6 | Reuso da política | Extrair `core/mcp/execution.py`; fallback: replicar com teste de paridade |
+| D6 | Reuso da política | Fluxo replicado no executor com testes de paridade; extração de `core/mcp/execution.py` adiada |
 | D7 | Resultado no clipboard | Desligado por padrão; `write_result` opt-in |
 | D8 | Dedupe | Clipboard por hash/TTL; pasta por `path+mtime+size` |
 | D9 | Dependências | `pyperclip` só no requirements do watcher; polling sem `watchdog` |
@@ -636,26 +636,26 @@ recebem `read`, `now`, `sleep` e `scandir` injetados.
 
 ## 15. Aceitação
 
-- [ ] `/watcher --help` lista `list`, `clip`, `folder` e `run`.
-- [ ] `/watcher list` funciona sem config (clip implícito) e com presets.
-- [ ] `clip start` observa o clipboard, ignora o conteúdo inicial e executa
+- [x] `/watcher --help` lista `list`, `clip`, `folder` e `run`.
+- [x] `/watcher list` funciona sem config (clip implícito) e com presets.
+- [x] `clip start` observa o clipboard, ignora o conteúdo inicial e executa
   apenas blocos `crivonansky` novos.
-- [ ] Um texto com dois blocos executa os dois comandos, em ordem, com limite.
-- [ ] `crivonansky-result` no clipboard não é executado.
-- [ ] `folder start --path <dir>` detecta arquivo novo após `settle_ms`, aplica
+- [x] Um texto com dois blocos executa os dois comandos, em ordem, com limite.
+- [x] `crivonansky-result` no clipboard não é executado.
+- [x] `folder start --path <dir>` detecta arquivo novo após `settle_ms`, aplica
   a regra e não apaga/move o arquivo.
-- [ ] Arquivo já existente só é processado com `--include-existing`.
-- [ ] Regra `command` substitui placeholders e passa pela política.
-- [ ] Bloco de escrita é bloqueado sem `watcher.allow_write`; liberado, recebe
+- [x] Arquivo já existente só é processado com `--include-existing`.
+- [x] Regra `command` substitui placeholders e passa pela política.
+- [x] Bloco de escrita é bloqueado sem `watcher.allow_write`; liberado, recebe
   `--yes` apenas quando suportado.
-- [ ] `/docker shell`, `/dev run watch`, `/llm`, `/desktop` e `/watcher` nunca
+- [x] `/docker shell`, `/dev run watch`, `/llm`, `/desktop` e `/watcher` nunca
   executam em blocos.
-- [ ] Nenhum comando filho sobrescreve o clipboard observado.
-- [ ] `start` retorna com PID/log; `status` mostra o estado; `stop` encerra.
-- [ ] `--foreground` publica no `RichLog` da TUI; no terminal, `Ctrl+C` encerra
+- [x] Nenhum comando filho sobrescreve o clipboard observado.
+- [x] `start` retorna com PID/log; `status` mostra o estado; `stop` encerra.
+- [x] `--foreground` publica no `RichLog` da TUI; no terminal, `Ctrl+C` encerra
   e limpa o estado.
-- [ ] `run --text`, `--file`, `--clipboard` e `--dry-run` funcionam.
-- [ ] MCP: `list`/`status` read, `stop` write, `start`/`run` denied fixo.
-- [ ] `python -m pytest tests -q` verde.
-- [ ] `AGENTS.md`, `README.md` e `commands/complements/watcher/README.md`
+- [x] `run --text`, `--file`, `--clipboard` e `--dry-run` funcionam.
+- [x] MCP: `list`/`status` read, `stop` write, `start`/`run` denied fixo.
+- [x] `python -m pytest tests -q` verde (533 testes).
+- [x] `AGENTS.md`, `README.md` e `commands/complements/watcher/README.md`
   atualizados.

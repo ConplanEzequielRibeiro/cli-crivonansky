@@ -201,6 +201,25 @@ def test_result_only_is_detected():
     assert blocks.parse_text(text).commands == []
 
 
+def test_command_fence_inside_result_is_not_executed():
+    text = (
+        "```crivonansky-result\n"
+        "details: |\n"
+        "  ```crivonansky\n"
+        "  /nao-executa\n"
+        "  ```\n"
+        "```\n"
+    )
+
+    assert blocks.parse_text(text).commands == []
+
+
+def test_bare_mode_does_not_execute_result_text():
+    text = "```crivonansky-result\nharness: 1\n```"
+
+    assert blocks.parse_text(text, allow_bare=True).commands == []
+
+
 # ---------------------------------------------------------------------------
 # Regras
 # ---------------------------------------------------------------------------
@@ -339,6 +358,56 @@ def test_folder_source_applies_include_and_exclude(tmp_path):
     events = watcher.poll()
 
     assert [event.name for event in events] == ["nota.md"]
+
+
+def test_folder_source_prunes_workspace_dirs_and_temp_files(tmp_path):
+    folder = tmp_path / "entrada"
+    folder.mkdir()
+    (folder / "nota.md").write_text("/a", encoding="utf-8")
+    (folder / "parcial.part").write_text("/b", encoding="utf-8")
+    for name in (".git", ".venv", "__pycache__", "node_modules"):
+        hidden = folder / name
+        hidden.mkdir()
+        (hidden / "ignorado.md").write_text("/c", encoding="utf-8")
+
+    source = config.SourceConfig(
+        name="entrada",
+        type="folder",
+        path=str(folder),
+        include=("*",),
+        include_existing=True,
+        settle_ms=0,
+    )
+    events = FolderSource(source, now=lambda: 1000.0).poll()
+
+    assert [event.name for event in events] == ["nota.md"]
+
+
+def test_folder_source_include_existing_flag(tmp_path):
+    folder = tmp_path / "entrada"
+    folder.mkdir()
+    file = folder / "antigo.md"
+    file.write_text("/a", encoding="utf-8")
+    os.utime(file, (1000.0, 1000.0))
+
+    base = dict(
+        name="entrada",
+        type="folder",
+        path=str(folder),
+        include=("*.md",),
+        settle_ms=0,
+    )
+    hidden = FolderSource(
+        config.SourceConfig(**base, include_existing=False),
+        now=lambda: 2000.0,
+    )
+    assert hidden.poll() == []
+
+    visible = FolderSource(
+        config.SourceConfig(**base, include_existing=True),
+        now=lambda: 2000.0,
+    )
+    assert [event.name for event in visible.poll()] == ["antigo.md"]
 
 
 def test_build_source_rejects_missing_folder(tmp_path):

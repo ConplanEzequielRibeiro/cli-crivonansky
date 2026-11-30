@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import os
 
 from rich.markup import escape
 
@@ -15,7 +16,9 @@ def _check(source) -> str:
         ok, error = clipboard_available()
         return "ok" if ok else error
     if source.is_folder:
-        return "ok" if source.path else "sem path"
+        if not source.path:
+            return "sem path"
+        return "ok" if os.path.isdir(source.path) else f"pasta inexistente: {source.path}"
     return f"tipo desconhecido: {source.type}"
 
 

@@ -16,6 +16,10 @@ BLOCK_RE = re.compile(
     re.DOTALL | re.MULTILINE,
 )
 RESULT_RE = re.compile(r"^[ \t]*```crivonansky-result\b", re.MULTILINE)
+RESULT_BLOCK_RE = re.compile(
+    r"^[ \t]*```crivonansky-result[ \t]*\r?\n.*?^[ \t]*```[ \t]*\r?$",
+    re.DOTALL | re.MULTILINE,
+)
 
 
 @dataclass
@@ -33,10 +37,15 @@ class ParsedText:
 
 
 def extract_blocks(text: str) -> list[str]:
-    """Conteúdo dos fences ``crivonansky``, na ordem de aparição."""
+    """Conteúdo dos fences ``crivonansky``, na ordem de aparição.
+
+    Blocos ``crivonansky-result`` são removidos antes da extração para que um
+    resultado que contenha um fence de comando no detalhe não seja reexecutado.
+    """
+    clean = RESULT_BLOCK_RE.sub("", text or "")
     return [
         textwrap.dedent(match.group(1)).strip("\r\n")
-        for match in BLOCK_RE.finditer(text or "")
+        for match in BLOCK_RE.finditer(clean)
     ]
 
 
@@ -77,7 +86,12 @@ def parse_text(
     """
     parsed = ParsedText()
     blocks = extract_blocks(text)
-    if not blocks and allow_bare and str(text or "").strip():
+    if (
+        not blocks
+        and allow_bare
+        and str(text or "").strip()
+        and not RESULT_RE.search(text or "")
+    ):
         blocks = [str(text)]
     parsed.blocks = len(blocks)
     for block in blocks:

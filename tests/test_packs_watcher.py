@@ -88,6 +88,22 @@ def test_list_with_config_and_check(tmp_path, monkeypatch):
     assert data["sources"][1]["check"] == "ok"
 
 
+def test_list_check_reports_missing_folder(tmp_path, monkeypatch):
+    config_path = _config(
+        tmp_path,
+        sources={
+            "sumiu": {"type": "folder", "path": str(tmp_path / "nao-existe")}
+        },
+    )
+    monkeypatch.setenv("CRIVONANSKY_CONFIG", str(config_path))
+    executor = build_executor()
+
+    ok, data, _ = _run(executor, "/watcher list --check")
+
+    assert ok is True
+    assert data["sources"][0]["check"].startswith("pasta inexistente")
+
+
 def test_folder_foreground_dry_run(tmp_path, monkeypatch):
     folder = tmp_path / "entrada"
     folder.mkdir()
@@ -171,3 +187,51 @@ def test_stop_unknown_instance_is_success(tmp_path, monkeypatch):
 
     assert ok is True
     assert data["results"][0]["running"] is False
+
+
+def test_run_clipboard_and_max_commands(tmp_path, monkeypatch):
+    import sys
+    import types
+
+    module = types.ModuleType("pyperclip")
+    module.paste = lambda: (
+        "```crivonansky\n/docker env list\n/docker logs php\n```"
+    )
+    monkeypatch.setitem(sys.modules, "pyperclip", module)
+    config_path = _config(tmp_path)
+    monkeypatch.setenv("CRIVONANSKY_CONFIG", str(config_path))
+    executor = build_executor()
+
+    ok, data, _ = _run(
+        executor, "/watcher run --clipboard --dry-run --max-commands 1"
+    )
+
+    assert ok is True
+    assert data["commands"] == 1
+    assert data["truncated"] is True
+
+
+def test_folder_start_rejects_missing_path(tmp_path, monkeypatch):
+    config_path = _config(tmp_path)
+    monkeypatch.setenv("CRIVONANSKY_CONFIG", str(config_path))
+    executor = build_executor()
+
+    ok, data, _ = _run(
+        executor,
+        f'/watcher folder start --path "{tmp_path / "nao-existe"}" '
+        "--foreground",
+    )
+
+    assert ok is False
+    assert "pasta inexistente" in data["message"]
+
+
+def test_clip_start_rejects_unknown_name(tmp_path, monkeypatch):
+    config_path = _config(tmp_path)
+    monkeypatch.setenv("CRIVONANSKY_CONFIG", str(config_path))
+    executor = build_executor()
+
+    ok, data, _ = _run(executor, "/watcher clip start --name outro")
+
+    assert ok is False
+    assert "desconhecida" in data["error"]

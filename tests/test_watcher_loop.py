@@ -189,6 +189,7 @@ def test_folder_loop_marks_seen_and_skips_next_run(tmp_path):
 
     assert summary.processed == 1
     assert first.lines == [("/docker env list", False)]
+    assert (folder / "nota.md").is_file()
     seen = read_json(paths["seen"])
     assert isinstance(seen, list) and len(seen) == 1
 
@@ -308,6 +309,19 @@ def test_process_start_spawns_and_registers_pid(tmp_path, monkeypatch):
     assert os.path.isfile(paths["spec"])
 
 
+def test_process_start_refuses_duplicate_instance(tmp_path, monkeypatch):
+    settings, paths = _paths(tmp_path, "clip")
+    source = config.SourceConfig(name="clip", type="clipboard")
+    process.write_pid(paths["pid"], 4242)
+    monkeypatch.setattr(process, "pid_alive", lambda _pid: True)
+
+    result = process.start(source, settings)
+
+    assert result.success is True
+    assert result.running is True
+    assert "já está rodando" in result.message
+
+
 def test_process_stop_writes_stop_and_cleans_pid(tmp_path, monkeypatch):
     settings, paths = _paths(tmp_path, "clip")
     process.write_pid(paths["pid"], 4242)
@@ -326,3 +340,30 @@ def test_process_stop_writes_stop_and_cleans_pid(tmp_path, monkeypatch):
     assert result.running is False
     assert not os.path.exists(paths["pid"])
     assert not os.path.exists(paths["stop"])
+
+
+def test_logger_rotates_and_redacts(tmp_path):
+    settings, paths = _paths(tmp_path, "clip")
+    logger = EventLogger(
+        "clip",
+        paths,
+        config={"mcp": {"redact": {"enabled": True}}},
+        redact_output=True,
+        max_bytes=200,
+    )
+
+    for index in range(10):
+        logger.event(
+            {
+                "source": "clip",
+                "kind": "clipboard",
+                "command": f"/docker env list {index}",
+                "status": "ok",
+                "output": "contato a@b.com.br",
+            }
+        )
+
+    assert os.path.isfile(paths["log"] + ".1")
+    with open(paths["log"], encoding="utf-8") as handle:
+        content = handle.read()
+    assert "a@b.com.br" not in content
