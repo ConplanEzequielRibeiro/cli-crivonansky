@@ -763,14 +763,17 @@ class MyCLIApp(App):
     # ------------------------------------------------------------------ execução
     @work(thread=True, exclusive=True)
     def _run_command(self, command: str) -> None:
-        sink = None
-        try:
-            from commands.complements.mapper_core import progress as mapper_progress
-
-            sink = mapper_progress
-            sink.set_sink(self._write_progress)
-        except Exception:  # noqa: BLE001 - o mapper pode não estar instalado
-            sink = None
+        sinks = []
+        for module in (
+            "commands.complements.mapper_core.progress",
+            "commands.complements.watcher_core.progress",
+        ):
+            try:
+                sink = __import__(module, fromlist=["progress"])
+                sink.set_sink(self._write_progress)
+                sinks.append(sink)
+            except Exception:  # noqa: BLE001 - pack opcional
+                continue
 
         started = time.perf_counter()
         try:
@@ -780,7 +783,7 @@ class MyCLIApp(App):
             result = f"[red]Erro ao executar comando: {escape(str(exc))}[/red]"
             success = False
         finally:
-            if sink is not None:
+            for sink in sinks:
                 sink.clear_sink(self._write_progress)
         elapsed = time.perf_counter() - started
 
@@ -792,7 +795,7 @@ class MyCLIApp(App):
             pass
 
     def _write_progress(self, line: str) -> None:
-        """Chamado do worker thread pelo módulo de progresso do mapper.
+        """Chamado do worker thread pelos módulos de progresso dos packs.
 
         O texto é escapado para preservar prefixos literais como ``[db:links]``
         (sem escape, o Rich os interpretaria como marcação e os removeria).
