@@ -98,3 +98,16 @@ def test_missing_config_has_a_clear_error(tmp_path, monkeypatch):
 
     with pytest.raises(config.ConfigError, match="seção 'mapper'"):
         config.load_config()
+
+
+def test_explicit_root_path_still_applies_the_local_overlay(tmp_path, monkeypatch):
+    """``/mapper prepare`` passa o caminho da config raiz; a seção ``mapper``
+    pode existir só no ``crivonansky.local.json``."""
+    base = _use_base(tmp_path, monkeypatch, {"docker": {}})
+    (tmp_path / "crivonansky.local.json").write_text(
+        json.dumps({"mapper": {"workspace": "ws"}}), encoding="utf-8"
+    )
+
+    data = config.load_config(str(base))
+
+    assert data["workspace"] == "ws"
