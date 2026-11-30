@@ -12,7 +12,7 @@
 - **`core/`** — framework: `Command` (ABC), `CommandRegistry`, `CLIContext`, `CommandParser` (uses `shlex`), `CommandExecutor` (captures stdout via `io.StringIO`), `load_commands` (dynamic import via `importlib`), and `result_block` (the `crivonansky-result` envelope + clipboard used by `/help`).
 - **`core/run/`** — task runner subsystem (gulp.js-style). `task`, `src`, `dest`, `series`, `parallel`, `watch`, `cmd`. Loads `runfile.py` dynamically. See dedicated section below.
 - **`commands/`** — plugins auto-discovered by `loader.py`. Any `.py` file with a class inheriting `Command` is loaded.
-- **`commands/complements/`** — internal dependencies of plugins (not auto-discovered): `task_plugin/`, `db_tools_plugin/`, `work_analysis.py`, and `mapper/` (self-contained mapping plugin with its own `.venv`, `workspace/` and `fixture/`).
+- **`commands/complements/`** — internal dependencies of plugins (not auto-discovered): `task_plugin/`, `db_tools_plugin/`, `work_analysis.py`, `mapper/` (self-contained mapping plugin with its own `.venv`, `workspace/` and `fixture/`) and `rag_core/` (client/config library of `/rag`).
 - **`core/packs/`** — pack infrastructure: `manifest.py` (`PackManifest`/`SubCommand`), `dispatch.py` (`PackCommand`), `registry.py` (discovers `commands/packs/*/pack.py`) and `config.py` (`crivonansky.json` + `crivonansky.local.json`, stdlib JSON). Shared helpers in `helpers/` (`proc.py`: PowerShell/Docker; `markdown.py`: HTML→Markdown). One command per domain, handlers imported lazily.
 - **TUI** (`tui_app.py` + `tui_log.py` + `tui_logo.py`) — Textual app. Built-in commands `/clear` and `/quit` are handled in TUI, not as plugins. No `on_mount`, `tui_logo.banner()` é escrito no log como texto inicial (arte em caracteres do boneco com cigarro escorado no nome estilizado — versão compacta em telas estreitas — seguida da dica de `/help`); o cabeçalho exibe só o título. Dropdown on `/` key (with descriptions and `Tab` completion), history with `↑`/`↓` (persisted via `platformdirs`; override with `CRIVONANSKY_HISTORY`). A barra de comando é um `TextArea` com quebra automática de linha (`Enter` envia, `Tab` completa); o histórico abre do último comando digitado para o primeiro. `WrappingRichLog` wraps at the panel width, re-renders on resize (reflow), pauses auto-scroll on wheel-up and adds search (`Ctrl+F`), save (`Ctrl+S`), end (`F2`), wrap toggle (`F4`) and clear (`Ctrl+L`). Output export honors `CRIVONANSKY_OUTPUT_DIR`.
 - **Config files** (root JSON): `crivonansky.json` is the packs' single config (via `core/packs/config.py`), with the optional non-versioned overlay `crivonansky.local.json`.
@@ -29,6 +29,7 @@
 | `/dev` | `commands/packs/dev/pack.py` | Tasks do runfile (`run`, `watch`, `list`, `init`), `git` e scaffold de packs (`plugin`) |
 | `/llm` | `commands/packs/llm/pack.py` | Envia prompt para o CapoeiraHost (`send --prompt`) |
 | `/mapper` | `commands/packs/mapper/pack.py` | Pack único de **mapeamento** (`code:*`, `db:*`, `context:pack`, `knowledge:verify`, `audit:*`, `graph:stats`) + lifecycle (`install`, `prepare`, `config`), `ask`, `hooks` e relatórios. Biblioteca em `commands/complements/mapper{,_core}/` |
+| `/rag` | `commands/packs/rag/pack.py` | Cliente multi-fonte de RAG: `list`, `import`, `sync`, `search`, `serve` e `ask`. Biblioteca em `commands/complements/rag_core/` |
 
 ## Mapper plugin (`/mapper`)
 
@@ -86,7 +87,7 @@ Contract subcommands:
 
 ```text
 /mapper run <task> [--chave valor ...] [--yes] [--dry-run]
-/mapper ask --question "pergunta" [--context map,brief,skeleton,db,code] [--budget TOKENS]
+/mapper ask --question "pergunta" [--context map,brief,skeleton,db,code[,rag:<fonte>]] [--budget TOKENS]
 /mapper prompt | tasks | run env:check
 /mapper hooks install|uninstall|status
 ```
@@ -138,6 +139,51 @@ Notes:
 - `run.ps1` forwards `@args` to `crivonansky.py`, so `.\run.ps1 mapper ...` works.
 - Mapper tests: `python -m pytest tests/mapper -q` (host venv or the plugin `.venv`).
 - Full reference: `commands/complements/mapper/README.md`.
+
+## RAG plugin (`/rag`)
+
+`/rag` is the **client** of one or more RAG backends (default
+[`local-rag-system`](https://github.com/ezequielrribeiro/local-rag-system)); it speaks
+HTTP (`/health`, `/api/search`) and never imports the backend. Code navigation stays JIT
+in `/mapper`; `/rag` covers manuals, tickets, wikis and other documents.
+
+| File | Responsibility |
+|---|---|
+| `commands/packs/rag/pack.py` + `handlers/` | `/rag list`, `import`, `sync`, `search`, `serve` (`start`/`stop`/`status`) and `ask` |
+| `commands/complements/rag_core/sources.py` | Reads `rag.sources`, resolves `path`/`python`/inbox and merges `doc_types` |
+| `commands/complements/rag_core/client.py` | `GET /health` and `POST /api/search` (stdlib `urllib`) |
+| `commands/complements/rag_core/ingest.py` | `import` (staging) → `publish` (`data/raw/<doc_type>/<prefix>/<kind>`) → `main.py ingest` |
+| `commands/complements/rag_core/serve.py` | start/stop/status of the backend process per source (pid/log in `workspace/runs/`) |
+| `commands/complements/rag_core/prompt.py`, `render.py` | `ask` budget and result rendering |
+| `requirements-rag.txt` | Documents the boundary: no CLI dependency; the backend keeps its own venv |
+
+Contract:
+
+```text
+/rag list [--check]
+/rag import --path <dir> [--source docs] [--kind manuals|tickets|wiki|schema|code]
+/rag sync   [--source docs] [--full]
+/rag search --query "..." [--source docs] [--top-k 5] [--doc-type auto|user|tech|support] [--json]
+/rag serve  start|stop|status [--source docs] [--host H] [--port N] [--timeout S]
+/rag ask    --question "..." [--source docs] [--context map,db] [--budget TOKENS] [--no-clipboard]
+```
+
+Notes:
+
+- Each source has `purpose`, `api`, `path`/`python` (only for `sync`/`serve`), `raw`,
+  `raw_prefix` and `doc_types`; `rag.default` selects the source when `--source` is
+  omitted. Machine paths belong in `crivonansky.local.json`.
+- `import` copies `.md`/`.txt`/`.pdf`/`.json` into
+  `commands/complements/rag/workspace/sources/<source>/inbox/<kind>/` (gitignored);
+  `--kind tickets` converts `tickets.json` to Markdown. `sync` mirrors the staging into
+  the backend and runs `python main.py ingest [--full]`.
+- The pack uses only the stdlib. `sync` and `serve start` require a local backend
+  (`path` + `python` + `main.py`); a source with only `api` is client-only.
+- `mapper ask --context rag:<source>` consults `/rag search` via the registry (no direct
+  import); if `/rag` is not registered or unavailable, the context becomes a note.
+- MCP classifies `/rag` as `read` for `list`, `search`, `ask` and `serve status`;
+  everything else is `write` (`core/mcp/policy.py`).
+- Tests: `python -m pytest tests/test_packs_rag.py -q`.
 
 ## REST API (`api_server.py`)
 
@@ -225,7 +271,7 @@ def rebuild():
 - **Plugin discovery**: any `.py` in `commands/` with a class inheriting `Command` (not `Command` itself) is auto-loaded. Subdirs like `commands/complements/` are NOT auto-discovered; `commands/packs/*/pack.py` is discovered separately by `core/packs/registry.py`.
 - **New commands are packs, not loose plugins**: `commands/*.py` is frozen (`help.py` is the only loose plugin). Create `commands/packs/<nome>/{pack.py,handlers/*.py}`; `pack.py` exposes `PACK = PackManifest(...)` and handlers implement `def run(pack, args) -> (bool, dict | None)`. The mapper follows the same rule: `/mapper` is a single pack in `commands/packs/mapper/`, with the library in `commands/complements/mapper{,_core}/`.
 - **Pack attributes**: `owns_help = True` makes the dispatcher own `--help` (per-subcommand help). Old command names were **removed** (no alias window): scripts and runfiles must use the pack form (`/docker env`, `/dev run`, `/desktop apps`).
-- **Config files**: packs read the single `crivonansky.json` via `core/packs/config.py` (env `CRIVONANSKY_CONFIG`, overlay `crivonansky.local.json`, gitignored). There is no legacy fallback for `docker.environments`, `desktop.workspaces`, `desktop.metrics_file` and `desktop.apps` — they live only there. The mapper uses the `mapper:` section of the same file (install writes it to the local overlay); `workspace/harness.yaml` is still read as a legacy fallback when that section is absent.
+- **Config files**: packs read the single `crivonansky.json` via `core/packs/config.py` (env `CRIVONANSKY_CONFIG`, overlay `crivonansky.local.json`, gitignored). There is no legacy fallback for `docker.environments`, `desktop.workspaces`, `desktop.metrics_file` and `desktop.apps` — they live only there. The mapper uses the `mapper:` section of the same file (install writes it to the local overlay); `workspace/harness.yaml` is still read as a legacy fallback when that section is absent. `/rag` reads `rag.sources` from the same file; endpoints/paths are machine data and belong in the local overlay.
 - **`--help` / `-h`**: intercepted by `CommandExecutor` before `execute()` unless `command.owns_help` is true (packs handle it themselves). Plugins override `help_text` class attribute to customize.
 - **`execute` return contract**: every `execute(args)` must `return (sucesso: bool, dados: dict | None)`. `True` = success, `False` = failure; `dados` is an optional dict with developer-defined info. No code path may return `None` (the executor defensively treats `None` as `(True, None)`). The executor stores the tuple in `executor.last_result` for programmatic use.
 - **Parameters**: every parameter is named (`--option value` or `--option=value`); the only positional token is the action/verb (`env start`, `task report`) or the mapper task. Kebab-case on the command line, snake_case in the dict. Booleans accept `--flag`, `--no-flag` and `--flag=false`. `--option=value` is required when the value starts with `--`. Schema in `SubCommand.options`/`actions`; validation and typed coercion in `core/packs/args.py`. Mapper task parameters are declared in `TaskSpec.required`/`optional` and parsed by `commands/complements/mapper_core/args.py`; the `run` subcommand uses `SubCommand(passthrough=True)` and receives the raw argv.
@@ -246,7 +292,7 @@ def rebuild():
 ## Testing
 
 - Run the automated tests with `.venv\Scripts\python.exe -m pytest tests -q` (mapper + command + TUI tests).
-- Packs have dedicated coverage: `tests/test_packs_dispatch.py`, `tests/test_packs_loader.py`, `tests/test_packs_config.py`, `tests/test_packs_commands.py`, `tests/test_packs_docker_db.py` and `tests/test_packs_desktop.py`.
+- Packs have dedicated coverage: `tests/test_packs_dispatch.py`, `tests/test_packs_loader.py`, `tests/test_packs_config.py`, `tests/test_packs_commands.py`, `tests/test_packs_docker_db.py`, `tests/test_packs_desktop.py` and `tests/test_packs_rag.py`.
 - TUI tests (`tests/test_tui.py`) run headless via `App.run_test` inside `asyncio.run` (no `pytest-asyncio` dependency) and cover wrapping, reflow, search, history and status.
 - Validation is manual: `python crivonansky.py` then type commands.
 - Syntax check: `.venv\Scripts\python.exe -m py_compile <file>`.

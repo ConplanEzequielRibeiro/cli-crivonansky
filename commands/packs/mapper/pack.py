@@ -91,7 +91,7 @@ PACK = MapperPackManifest(
                 Option(
                     "context",
                     metavar="lista",
-                    help="map,brief,skeleton,db,code",
+                    help="map,brief,skeleton,db,code[,rag:<fonte>]",
                 ),
                 Option("budget", type="int", metavar="tokens"),
                 NO_CLIPBOARD_OPTION,

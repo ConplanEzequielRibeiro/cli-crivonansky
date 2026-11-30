@@ -9,7 +9,8 @@ volta no clipboard. A execução genérica de comandos fica no MCP nativo (`core
 
 > **Escopo:** apenas mapeamento de código-fonte e banco. Execução (`shell`/`py`/`docker`),
 > patch, monitores, estado, validação, limpeza e RAG **não** pertencem a este pack.
-> Use `/docker`, `/dev` e `/dev git`; o RAG terá um plugin `/rag` próprio.
+> Use `/docker`, `/dev` e `/dev git`; RAG é o pack `/rag` (o `ask` só consulta RAG com
+> `--context rag:<fonte>`, via registry).
 
 ## Estratégia: busca JIT, não ingestão vetorial
 
@@ -148,7 +149,7 @@ não existirem (credenciais da fixture).
 
 ```text
 /mapper run <task> [--chave valor ...] [--yes] [--dry-run]
-/mapper ask --question "<pergunta>" [--context map,brief,skeleton,db,code]
+/mapper ask --question "<pergunta>" [--context map,brief,skeleton,db,code[,rag:<fonte>]
 /mapper prompt
 /mapper tasks
 /mapper hooks install|uninstall|status
@@ -180,7 +181,9 @@ confirmação somente na linha de comando.
 - `map` (padrão): `workspace/knowledge/skeleton/MAP.md`;
 - `skeleton`: `workspace/knowledge/skeleton/SKELETON.md`;
 - `db` (padrão): resumo de tabelas/colunas de `schema-catalog.json`;
-- `code`: ocorrências do identificador mais provável da pergunta (via `code:search`).
+- `code`: ocorrências do identificador mais provável da pergunta (via `code:search`);
+- `rag:<fonte>`: trechos do pack `/rag` (opcional; exige o pack registrado e a fonte
+  configurada em `rag.sources`). Sem `/rag`, entra como nota e o prompt continua.
 
 O texto é impresso e copiado para o clipboard. `prompt` monta o prompt de instrução na
 execução, a partir do registro de tarefas: catálogo com parâmetros, intent e descrição.

@@ -1,0 +1,8 @@
+# Dependências do pack /rag no interpretador do CLI.
+#
+# O pack é somente um cliente HTTP: usa apenas a stdlib (urllib, subprocess,
+# json) e não tem dependências obrigatórias. O backend local-rag-system mantém
+# requirements.txt e venv próprios (Python 3.13+), fora do interpretador do CLI.
+#
+# Este arquivo existe para documentar a fronteira por área. Instale com:
+#   pip install -r requirements-rag.txt

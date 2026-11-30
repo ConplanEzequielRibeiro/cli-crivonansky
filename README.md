@@ -40,6 +40,7 @@ pip install -r requirements.txt
 pip install -r requirements-web.txt       # /web (convert + capture)
 pip install -r requirements-llm.txt       # /llm send
 pip install -r requirements-mapper.txt   # /mapper (PyYAML, sqlglot, pyperclip)
+pip install -r requirements-rag.txt      # /rag (sem dependências; cliente HTTP do backend)
 
 # ou tudo de uma vez
 pip install -r requirements-all.txt
@@ -48,7 +49,9 @@ pip install -r requirements-all.txt
 Sem o extra `web`, `/web convert` e `/web capture` respondem com a instrução de
 instalação em vez de estourar `ImportError`. O `/mapper` usa o
 `requirements-mapper.txt` no interpretador do CLI; o instalador também mantém um venv
-do plugin (`commands/complements/mapper/requirements.txt`) como `tools.python`.
+do plugin (`commands/complements/mapper/requirements.txt`) como `tools.python`. O
+`/rag` é apenas um cliente HTTP (stdlib); o backend `local-rag-system` mantém
+`requirements.txt` e venv próprios (Python 3.13+).
 
 ## Execução
 
@@ -101,11 +104,13 @@ Opções: `--host` (default `127.0.0.1`), `--port` (default `8000`), `--reload` 
 | `/dev` | Tasks do runfile (`run`, `watch`, `list`, `init`), `git` e scaffold de packs (`plugin`) |
 | `/llm` | Envia um prompt para um LLM via API do [CapoeiraHost](https://github.com/ezequielrribeiro/capoeira-host) (`send --prompt`) |
 | `/mapper` | Pack de **mapeamento** de código-fonte e banco (`code:*`, `db:*`, `context:pack`, `knowledge:verify`, `audit:*`, `graph:stats`), ciclo de vida (`install`, `prepare`, `config`), `ask`, `hooks` e relatórios (`run`, `tasks`, `runs`, `prompt`) |
+| `/rag` | Cliente multi-fonte de RAG: `list`, `import`, `sync`, `search`, `serve` (`start`, `stop`, `status`) e `ask` |
 
 ### Packs de domínio
 
-`/docker`, `/db`, `/web`, `/dev`, `/llm` e `/desktop` agrupam comandos por domínio: **um
-comando, vários subcomandos**, com os handlers importados só quando usados. Os nomes
+`/docker`, `/db`, `/web`, `/dev`, `/llm`, `/desktop` e `/rag` agrupam comandos por
+domínio: **um comando, vários subcomandos**, com os handlers importados só quando
+usados. Os nomes
 antigos (`/environment`, `/docker-container-run`, `/container-terminal`, `/db-tools`,
 `/convert-site`, `/site-capture`, `/run`, `/run-git-cmd`, `/generate-plugin`,
 `/send-capoeira-host`, `/load-app`, `/task`, `/metrics-report`) **foram removidos** —
@@ -167,7 +172,7 @@ O `/mapper` é o pack de **mapeamento** de código-fonte e banco de dados. A bib
 o runtime ficam em `commands/complements/mapper{,_core}/` (venv, dependências, fixture,
 workspace e `mapper.yaml` próprios); a porta de entrada é `commands/packs/mapper/`.
 Execução, patch, monitores, estado, validação e RAG **não** fazem parte do pack: use
-`/docker`, `/dev`, `/dev git` e o MCP nativo. O RAG ganhará um plugin `/rag` próprio.
+`/docker`, `/dev`, `/dev git` e `/rag`. O MCP nativo expõe todos os comandos.
 
 Quando chamado com argumentos, executa o subcomando e sai com exit code (sem abrir a
 TUI). Sem argumentos, abre a TUI normalmente.
@@ -178,7 +183,7 @@ TUI). Sem argumentos, abre a TUI normalmente.
 | `prepare` | `prepare [--full]` | Executa `db:snapshot` → `code:skeleton` → `db:links` |
 | `config` | `config` | Mostra plugin, config, workspace, fixture, venv e perfil de stack |
 | `run` | `run <task> [--chave valor ...] [--yes] [--dry-run]` | Executa uma tarefa do catálogo |
-| `ask` | `ask --question "pergunta" [--context map,brief,skeleton,db,code] [--budget TOKENS]` | Monta prompt com contexto e copia para o clipboard |
+| `ask` | `ask --question "pergunta" [--context map,brief,skeleton,db,code[,rag:<fonte>]] [--budget TOKENS]` | Monta prompt com contexto e copia para o clipboard |
 | `prompt` | `prompt [--no-clipboard]` | Copia o prompt de instrução do LLM |
 | `tasks` | `tasks` | Lista o catálogo de tarefas |
 | `hooks` | `hooks install\|uninstall\|status` | Gerencia hooks `post-commit`/`post-merge` |
@@ -211,6 +216,49 @@ Tarefas de leitura rodam direto; tarefas de escrita pedem confirmação `y/N`. C
 execução gera um bloco `crivonansky-result` e mantém `workspace/runs/<id>/` apenas para
 logs de progresso (sem histórico indexado). A referência completa e o passo a passo para
 apontar o pack para um projeto real estão em `commands/complements/mapper/README.md`.
+
+### RAG (`/rag`)
+
+O `/rag` é o **cliente** de uma ou mais instâncias de RAG. O backend padrão é o
+[`local-rag-system`](https://github.com/ezequielrribeiro/local-rag-system), mas o pack
+fala HTTP (`/health` e `/api/search`) e não importa o backend. Navegação em código
+continua JIT no `/mapper`; o `/rag` cobre manuais, tickets, wiki e outros documentos.
+
+As fontes ficam na seção `rag` do `crivonansky.json` (dados da máquina no overlay
+`crivonansky.local.json`):
+
+```json
+"rag": {
+  "default": "docs",
+  "top_k": 5,
+  "timeout": 60,
+  "sources": {
+    "docs": {
+      "purpose": "manuais e tickets",
+      "api": "http://127.0.0.1:8001",
+      "path": "commands/complements/rag/vendor/local-rag-system",
+      "python": ".venv/Scripts/python.exe"
+    }
+  }
+}
+```
+
+| Subcomando | Uso | O que faz |
+|---|---|---|
+| `list` | `list [--check]` | Mostra as fontes; `--check` consulta o `/health` |
+| `import` | `import --path <dir> [--source docs] [--kind manuals\|tickets\|wiki\|schema\|code]` | Copia documentos para o staging da fonte |
+| `sync` | `sync [--source docs] [--full]` | Publica o staging no backend e roda `main.py ingest` |
+| `search` | `search --query "..." [--source docs] [--top-k 5] [--doc-type auto\|user\|tech\|support] [--json]` | Consulta a API e renderiza os trechos |
+| `serve` | `serve start\|stop\|status [--source docs] [--host H] [--port N] [--timeout S]` | Controla o processo do backend por fonte |
+| `ask` | `ask --question "..." [--source docs] [--context map,db] [--budget TOKENS]` | Monta prompt com trechos do RAG + contexto do `/mapper` |
+
+`/rag ask --context map,db` consulta o `/mapper` pelo registry (sem import direto). No
+sentido inverso, `mapper ask --context rag:docs` só consulta o RAG quando a fonte é
+pedida explicitamente e o pack `/rag` está registrado.
+
+O staging e os logs ficam em `commands/complements/rag/workspace/` (gitignored). O
+backend mantém o próprio venv e `requirements.txt`; `requirements-rag.txt` documenta a
+fronteira e não adiciona dependências ao interpretador do CLI.
 
 ### Comandos utilitários
 
@@ -276,13 +324,15 @@ crivonansky/
 │       ├── db/            # /db tools
 │       ├── web/           # /web convert|capture
 │       ├── dev/           # /dev run|git|plugin
-│       └── llm/           # /llm send
+│       ├── llm/           # /llm send
+│       └── rag/           # /rag list|import|sync|search|serve|ask
 ├── commands/complements/  # Dependências internas (não auto-descobertas)
 │   ├── task_plugin/
 │   ├── db_tools_plugin/
 │   ├── load_app_plugin/
 │   ├── work_analysis.py
-│   └── mapper/           # Plugin autocontido (install, fixture, workspace)
+│   ├── mapper/           # Plugin autocontido (install, fixture, workspace)
+│   └── rag_core/         # Biblioteca do /rag (config, HTTP, import, serve, prompt)
 ├── tui_app.py             # Interface TUI (Textual)
 ├── tui_log.py             # Widget de output (wrap, reflow, busca, export)
 ├── tui_logo.py            # Arte em caracteres do banner inicial
@@ -296,6 +346,7 @@ crivonansky/
 ├── requirements-web.txt   # Extra /web
 ├── requirements-llm.txt   # Extra /llm
 ├── requirements-mapper.txt # Extra /mapper (no interpretador do CLI)
+├── requirements-rag.txt    # Extra /rag (cliente HTTP; backend tem venv próprio)
 ├── requirements-all.txt   # Base + extras
 └── requirements-dev.txt   # Base + extras + pytest
 ```

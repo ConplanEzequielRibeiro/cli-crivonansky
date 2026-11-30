@@ -379,7 +379,7 @@ Regras de compatibilidade (sem alias de comando, conforme `AGENTS.md`):
 | `mapper_core/runs.py` | removido do pack (C5) | M3 |
 | `fixture/` + `start`/`stop` | `/docker` + runfile | M4 |
 | pastas `mapper*` | `mapper*` | M5 |
-| `/rag` | pack novo | M7 (fora deste plano, se aprovado) |
+| `/rag` | pack novo | M7 (`docs/plano-rag.md`) |
 
 ---
 
@@ -407,7 +407,7 @@ Regras de compatibilidade (sem alias de comando, conforme `AGENTS.md`):
 | D4 | `graph:export` fica? | **Não**; `graph:stats --json` basta |
 | D5 | `start`/`stop` ficam? | **Não**; ciclo vai para `/docker` + runfile |
 | D6 | `clean:*` fica? | **Não**; remover de vez |
-| D7 | Criar `/rag` agora? | **Depois** da M6, em plano próprio |
+| D7 | Criar `/rag` agora? | **Depois** da M6, em plano próprio (`docs/plano-rag.md`, concluído) |
 | D8 | Rename de pastas completo? | **Sim**, na M5 |
 | D9 | Execução do MCP | **Subprocesso** (A) |
 | D10 | `mcp.shortcuts` | **Sim**, declarativo |
@@ -422,7 +422,8 @@ Regras de compatibilidade (sem alias de comando, conforme `AGENTS.md`):
 
 - [x] `/mapper` só contém tarefas de mapeamento (lista fechada em `test_scope`).
 - [x] Nenhum import de `harness_exec/patch/watch/state/cli/validate/clean` no pack.
-- [x] Nenhuma referência a RAG no código, config ou instalador do pack.
+- [x] Nenhuma referência a RAG no código, config ou instalador do pack, exceto o
+      contexto opcional `rag:<fonte>` do `ask` (seção 6.3), resolvido pelo registry.
 - [x] MCP nativo lista **todos** os comandos do registry e executa conforme a seção
       `mcp` global; escrita bloqueada por padrão.
 - [x] `pytest tests -q` verde (444 testes).

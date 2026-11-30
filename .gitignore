@@ -23,6 +23,10 @@ commands/complements/mapper/workspace/
 commands/complements/harness/vendor/
 commands/complements/harness/workspace/
 
+# RAG: backend clonado, staging, logs e pids dentro do plugin
+commands/complements/rag/vendor/
+commands/complements/rag/workspace/
+
 # Exportacoes da TUI (Ctrl+S)
 crivonansky-output-*.txt
 

@@ -8,7 +8,7 @@ import pytest
 
 from core.bootstrap import build_executor
 
-PACKS = ("/docker", "/db", "/web", "/dev", "/llm", "/desktop")
+PACKS = ("/docker", "/db", "/web", "/dev", "/llm", "/desktop", "/rag")
 
 
 @pytest.fixture(scope="module")

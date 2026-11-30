@@ -28,5 +28,11 @@
     },
     "shortcuts": {},
     "log": ""
+  },
+  "rag": {
+    "default": "",
+    "top_k": 5,
+    "timeout": 60,
+    "sources": {}
   }
 }

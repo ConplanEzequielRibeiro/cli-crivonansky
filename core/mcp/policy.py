@@ -47,9 +47,7 @@ _READ_RUNS = (
     "run db:schema",
     "run db:query",
     "run db:links",
-    "run docs:import",
     "run context:pack",
-    "run file:read",
     "run knowledge:verify",
     "run audit:verify",
     "run graph:stats",
@@ -90,9 +88,9 @@ BUILTIN = {
         "default": "write",
         "read_when": [*_READ_RUNS, "tasks", "prompt", "runs", "config", "ask", "hooks status"],
     },
-    "/mapper": {
+    "/rag": {
         "default": "write",
-        "read_when": [*_READ_RUNS, "tasks", "prompt", "runs", "config", "ask", "hooks status"],
+        "read_when": ["list", "search", "ask", "serve status"],
     },
 }
 

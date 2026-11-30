@@ -2,18 +2,31 @@
 
 from __future__ import annotations
 
+import contextlib
+import io
+
 
 def run(pack, args):
+    registry = getattr(getattr(pack, "context", None), "registry", None)
     return ask(
         args.get("config"),
         args["question"],
         args.get("context"),
         args.get("budget"),
         args.get("no_clipboard", False),
+        registry=registry,
     )
 
 
-def ask(config_path, question, context=None, budget=None, no_clipboard=False):
+def ask(
+    config_path,
+    question,
+    context=None,
+    budget=None,
+    no_clipboard=False,
+    *,
+    registry=None,
+):
     from commands.complements.mapper import asking, briefing, manifest
     from commands.complements.mapper_core import redact
     from commands.complements.mapper_core.catalog import get_task
@@ -29,6 +42,12 @@ def ask(config_path, question, context=None, budget=None, no_clipboard=False):
         output_cfg.get("token_chars") or asking.DEFAULT_CHARS_PER_TOKEN
     )
     wanted = {item.strip() for item in context.split(",") if item.strip()}
+    rag_sources = [
+        item.split(":", 1)[1].strip()
+        for item in sorted(wanted)
+        if item.startswith("rag:") and item.split(":", 1)[1].strip()
+    ]
+    wanted = {item for item in wanted if not item.startswith("rag:")}
 
     ctx = TaskContext(
         config=engine.config,
@@ -76,6 +95,15 @@ def ask(config_path, question, context=None, budget=None, no_clipboard=False):
 
     if "db" in wanted:
         sections.append(("db", "Contexto do banco", db_context(engine)))
+
+    for source in rag_sources:
+        sections.append(
+            (
+                f"rag:{source}",
+                f"RAG ({source})",
+                rag_context(registry, question, source),
+            )
+        )
 
     prompt, usage = asking.fit_sections(question, sections, budget, chars_per_token)
 
@@ -220,3 +248,47 @@ def identifier(question: str) -> str | None:
         reverse=True,
     )
     return candidates[0]
+
+
+def rag_context(registry, question: str, source: str, max_chars: int = 4000) -> str:
+    """Trechos do ``/rag search``, consultado pelo registry (sem import direto)."""
+    if registry is None:
+        return "(registry de comandos indisponível; use /rag search)"
+    command = registry.get("/rag")
+    if command is None:
+        return "(pack /rag não registrado)"
+
+    argv = ["search", "--query", question, "--source", source, "--json"]
+    buffer = io.StringIO()
+    try:
+        with contextlib.redirect_stdout(buffer):
+            ok, data = command.execute(argv)
+    except Exception as exc:  # noqa: BLE001 - RAG é complementar
+        return f"(falha ao consultar o /rag: {exc})"
+
+    if not ok:
+        error = (data or {}).get("error") if isinstance(data, dict) else None
+        return f"(RAG indisponível: {error or 'falha'})"
+
+    results = (data or {}).get("results") or []
+    if not results:
+        return "(nenhum trecho encontrado)"
+
+    blocks = []
+    for index, item in enumerate(results, start=1):
+        if not isinstance(item, dict):
+            continue
+        metadata = item.get("metadata") or {}
+        if not isinstance(metadata, dict):
+            metadata = {}
+        label = (
+            metadata.get("filename")
+            or metadata.get("source")
+            or metadata.get("path")
+            or "?"
+        )
+        content = str(item.get("page_content", ""))
+        if len(content) > max_chars:
+            content = content[: max_chars - 40].rstrip() + "\n[...]"
+        blocks.append(f"### {index}. {label}\n\n{content}")
+    return "\n\n".join(blocks) or "(nenhum trecho encontrado)"

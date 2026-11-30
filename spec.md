@@ -30,10 +30,11 @@ Criar um framework de CLI em Python com as seguintes capacidades:
 - Interface semi-gráfica (TUI) baseada em Textual
 
 > **Estado atual (pós-packs):** todos os comandos de domínio são *packs* (`/docker`,
-> `/db`, `/web`, `/dev`, `/llm`, `/desktop` e `/harness*`) descobertos em
+> `/db`, `/web`, `/dev`, `/llm`, `/desktop`, `/mapper` e `/rag`) descobertos em
 > `commands/packs/*/pack.py`; em `commands/*.py` sobrou apenas `/help`. Detalhes em
-> [`docs/plano-packs.md`](docs/plano-packs.md) e
-> [`docs/plano-harness-pack.md`](docs/plano-harness-pack.md).
+> [`docs/plano-packs.md`](docs/plano-packs.md),
+> [`docs/plano-mapper.md`](docs/plano-mapper.md) e
+> [`docs/plano-rag.md`](docs/plano-rag.md).
 
 ### Motivação
 
@@ -94,8 +95,8 @@ crivonansky/
 │   ├── packs/         # Infra dos packs (manifest, dispatch, registry, config, helpers)
 │   └── bootstrap.py   # build_executor() — wiring comum (TUI/API)
 ├── commands/          # /help (único comando solto)
-│   ├── packs/         # Um comando por domínio (docker, db, web, dev, llm, desktop, harness*)
-│   └── complements/   # Dependências internas dos comandos
+│   ├── packs/         # Um comando por domínio (docker, db, web, dev, llm, desktop, mapper, rag)
+│   └── complements/   # Dependências internas dos comandos (mapper{,_core}, rag_core, ...)
 ├── crivonansky.json   # Estrutura da config (versionada)
 ├── crivonansky.local.json # Dados da máquina (gitignored)
 ├── api_server.py      # API REST (FastAPI)

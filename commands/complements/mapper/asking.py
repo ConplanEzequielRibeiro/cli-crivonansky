@@ -8,10 +8,16 @@ explícito.
 from commands.complements.mapper_core.formatter import cut_head
 
 # Do mais para o menos importante no corte.
-PRIORITY = ("map", "brief", "skeleton", "db", "code")
+PRIORITY = ("map", "brief", "skeleton", "db", "code", "rag")
 DEFAULT_CONTEXT = "map,db"
 DEFAULT_CHARS_PER_TOKEN = 4
 MIN_USEFUL_CHARS = 200
+
+
+def _priority(key: str) -> int:
+    """Prioridade da chave; ``rag:docs`` cai na prioridade base ``rag``."""
+    base = str(key or "").split(":", 1)[0]
+    return PRIORITY.index(base) if base in PRIORITY else len(PRIORITY)
 
 
 def estimate_tokens(text: str, chars_per_token: int = DEFAULT_CHARS_PER_TOKEN) -> int:
@@ -45,7 +51,7 @@ def fit_sections(
     head = f"Pergunta: {question}\n"
     ordered = sorted(
         sections,
-        key=lambda s: PRIORITY.index(s[0]) if s[0] in PRIORITY else len(PRIORITY),
+        key=lambda s: _priority(s[0]),
     )
 
     seen: set[str] = set()
