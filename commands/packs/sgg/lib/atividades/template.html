@@ -1,0 +1,794 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Acompanhamento de atividades</title>
+<style>
+:root {
+    --fundo: #f5f6f8;
+    --superficie: #ffffff;
+    --superficie-2: #f0f2f5;
+    --borda: #dfe3e8;
+    --texto: #1d2330;
+    --texto-suave: #5d6675;
+    --destaque: #2f6fdf;
+    --atividade: #2f6fdf;
+    --atividade-fundo: #e6effd;
+    --commit: #1f8a4c;
+    --commit-fundo: #e3f4ea;
+    --merge: #7a4bd1;
+    --merge-fundo: #efe8fb;
+    --revert: #c2410c;
+    --revert-fundo: #fdeee3;
+    --hoje: #f59e0b;
+    --sombra: 0 1px 2px rgba(16, 24, 40, .06), 0 1px 3px rgba(16, 24, 40, .08);
+}
+@media (prefers-color-scheme: dark) {
+    :root {
+        --fundo: #111418;
+        --superficie: #1a1e24;
+        --superficie-2: #232831;
+        --borda: #313844;
+        --texto: #e6e9ee;
+        --texto-suave: #9aa3b2;
+        --destaque: #6b9cf5;
+        --atividade: #7aa7f7;
+        --atividade-fundo: #1f2d47;
+        --commit: #4cc282;
+        --commit-fundo: #173327;
+        --merge: #ad8cf0;
+        --merge-fundo: #2c2343;
+        --revert: #f08a50;
+        --revert-fundo: #3a2418;
+        --sombra: none;
+    }
+}
+* { box-sizing: border-box; }
+body {
+    margin: 0;
+    font-family: "Segoe UI", system-ui, -apple-system, Roboto, sans-serif;
+    font-size: 14px;
+    background: var(--fundo);
+    color: var(--texto);
+}
+a { color: var(--destaque); text-decoration: none; }
+a:hover { text-decoration: underline; }
+header {
+    padding: 16px 24px;
+    background: var(--superficie);
+    border-bottom: 1px solid var(--borda);
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px 24px;
+    align-items: baseline;
+    justify-content: space-between;
+}
+header h1 { font-size: 18px; margin: 0; }
+header .meta { color: var(--texto-suave); font-size: 12px; }
+.barra {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px 16px;
+    align-items: center;
+    padding: 12px 24px;
+    background: var(--superficie);
+    border-bottom: 1px solid var(--borda);
+}
+.navegacao { display: flex; gap: 6px; align-items: center; }
+.filtros { display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: center; }
+.filtros label { display: inline-flex; gap: 5px; align-items: center; cursor: pointer; user-select: none; color: var(--texto-suave); }
+button, select, input[type="search"] {
+    font: inherit;
+    color: var(--texto);
+    background: var(--superficie);
+    border: 1px solid var(--borda);
+    border-radius: 6px;
+    padding: 6px 10px;
+}
+button { cursor: pointer; }
+button:hover { background: var(--superficie-2); }
+input[type="search"] { min-width: 220px; }
+main {
+    display: grid;
+    grid-template-columns: minmax(0, 1.35fr) minmax(320px, 1fr);
+    gap: 20px;
+    padding: 20px 24px;
+    align-items: start;
+}
+@media (max-width: 980px) { main { grid-template-columns: 1fr; } }
+.painel {
+    background: var(--superficie);
+    border: 1px solid var(--borda);
+    border-radius: 10px;
+    box-shadow: var(--sombra);
+}
+.calendario { padding: 14px; }
+.titulo-mes { font-size: 20px; font-weight: 600; margin: 2px 4px 12px; }
+.grade { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; }
+.dia-semana { text-align: center; font-size: 11px; font-weight: 600; letter-spacing: .04em; color: var(--texto-suave); text-transform: uppercase; padding: 4px 0; }
+.dia {
+    position: relative;
+    min-height: 88px;
+    border: 1px solid var(--borda);
+    border-radius: 8px;
+    padding: 6px;
+    background: var(--superficie);
+    cursor: pointer;
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    text-align: left;
+    transition: border-color .12s, transform .12s;
+}
+.dia:hover { border-color: var(--destaque); }
+.dia.fora { visibility: hidden; }
+.dia.fim-semana { background: var(--superficie-2); }
+.dia.com-registro .numero { font-weight: 700; }
+.dia.selecionado { border-color: var(--destaque); box-shadow: 0 0 0 2px var(--destaque) inset; }
+.dia.hoje .numero { background: var(--hoje); color: #fff; border-radius: 999px; padding: 0 7px; }
+.dia .numero { font-size: 13px; align-self: flex-start; }
+.dia .intensidade { position: absolute; top: 8px; right: 8px; width: 8px; height: 8px; border-radius: 50%; background: var(--destaque); }
+.chip {
+    display: inline-block;
+    font-size: 11px;
+    line-height: 1.5;
+    padding: 0 6px;
+    border-radius: 999px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    max-width: 100%;
+}
+.chip.atividade { background: var(--atividade-fundo); color: var(--atividade); }
+.chip.commit { background: var(--commit-fundo); color: var(--commit); }
+.chip.merge { background: var(--merge-fundo); color: var(--merge); }
+.chip.revert { background: var(--revert-fundo); color: var(--revert); }
+.chip.neutro { background: var(--superficie-2); color: var(--texto-suave); }
+.resumo-mes { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 14px; }
+.resumo-mes .metrica { flex: 1 1 110px; background: var(--superficie-2); border-radius: 8px; padding: 8px 10px; }
+.resumo-mes .valor { font-size: 20px; font-weight: 700; }
+.resumo-mes .rotulo { font-size: 11px; color: var(--texto-suave); text-transform: uppercase; letter-spacing: .04em; }
+.detalhe { padding: 16px; position: sticky; top: 12px; max-height: calc(100vh - 24px); overflow: auto; }
+.detalhe h2 { font-size: 16px; margin: 0 0 4px; }
+.detalhe h3 { font-size: 12px; text-transform: uppercase; letter-spacing: .05em; color: var(--texto-suave); margin: 18px 0 8px; }
+.vazio { color: var(--texto-suave); padding: 24px 0; text-align: center; }
+.grupo-card { border: 1px solid var(--borda); border-radius: 8px; margin-bottom: 10px; overflow: hidden; }
+.cabecalho-card { padding: 8px 10px; background: var(--superficie-2); display: flex; flex-direction: column; gap: 4px; }
+.cabecalho-card .titulo-card { font-weight: 600; }
+.cabecalho-card .tags { display: flex; flex-wrap: wrap; gap: 4px; }
+.item { display: grid; grid-template-columns: 46px minmax(0, 1fr); gap: 8px; padding: 8px 10px; border-top: 1px solid var(--borda); }
+.grupo-card .item:first-of-type { border-top: none; }
+.item .hora { font-variant-numeric: tabular-nums; color: var(--texto-suave); font-size: 12px; padding-top: 1px; }
+.item .autor { font-size: 12px; color: var(--texto-suave); margin-bottom: 2px; }
+.item.automatico .texto { color: var(--texto-suave); }
+.item.do-usuario .autor { color: var(--atividade); font-weight: 600; }
+.texto { word-wrap: break-word; overflow-wrap: anywhere; line-height: 1.45; }
+.texto code { background: var(--superficie-2); border-radius: 4px; padding: 0 4px; font-size: 12px; }
+.texto pre { background: var(--superficie-2); border-radius: 6px; padding: 8px; overflow: auto; font-size: 12px; white-space: pre-wrap; }
+.lista-commits { border: 1px solid var(--borda); border-radius: 8px; overflow: hidden; }
+.lista-commits .item:first-child { border-top: none; }
+.hash { font-family: Consolas, "Cascadia Mono", monospace; font-size: 12px; color: var(--texto-suave); }
+.atalhos { color: var(--texto-suave); font-size: 12px; padding: 0 24px 20px; }
+kbd { border: 1px solid var(--borda); border-bottom-width: 2px; border-radius: 4px; padding: 0 4px; font-size: 11px; }
+</style>
+</head>
+<body>
+<header>
+    <h1>Acompanhamento de atividades</h1>
+    <div class="meta" id="metaGeracao"></div>
+</header>
+
+<div class="barra">
+    <div class="navegacao">
+        <button type="button" id="botaoAnterior" title="Mês anterior">&#8249;</button>
+        <select id="seletorMes" aria-label="Mês"></select>
+        <select id="seletorAno" aria-label="Ano"></select>
+        <button type="button" id="botaoProximo" title="Próximo mês">&#8250;</button>
+        <button type="button" id="botaoHoje">Hoje</button>
+    </div>
+    <div class="filtros">
+        <label><input type="checkbox" id="filtroAtividades" checked> Atividades</label>
+        <label><input type="checkbox" id="filtroAutomaticas" checked> Automáticas</label>
+        <label><input type="checkbox" id="filtroSomenteUsuario"> <span id="rotuloSomenteUsuario">Somente minhas</span></label>
+        <label><input type="checkbox" id="filtroCommits" checked> Commits</label>
+        <label><input type="checkbox" id="filtroMerges" checked> Merges</label>
+        <input type="search" id="filtroBusca" placeholder="Buscar card, branch, texto, hash...">
+    </div>
+</div>
+
+<main>
+    <section class="painel calendario">
+        <div class="titulo-mes" id="tituloMes"></div>
+        <div class="grade" id="grade"></div>
+        <div class="resumo-mes" id="resumoMes"></div>
+    </section>
+    <aside class="painel detalhe" id="detalhe"></aside>
+</main>
+
+<div class="atalhos"><kbd>&#8592;</kbd> <kbd>&#8594;</kbd> trocam o mês &middot; clique em um dia para ver os registros</div>
+
+<script type="application/json" id="dadosCalendario">__DADOS_JSON__</script>
+<script>
+(function () {
+    "use strict";
+
+    const dados = JSON.parse(document.getElementById("dadosCalendario").textContent);
+    const nomesMeses = ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"];
+    const nomesDiasSemana = ["dom", "seg", "ter", "qua", "qui", "sex", "sáb"];
+
+    const elementos = {
+        grade: document.getElementById("grade"),
+        tituloMes: document.getElementById("tituloMes"),
+        resumoMes: document.getElementById("resumoMes"),
+        detalhe: document.getElementById("detalhe"),
+        seletorMes: document.getElementById("seletorMes"),
+        seletorAno: document.getElementById("seletorAno"),
+        botaoAnterior: document.getElementById("botaoAnterior"),
+        botaoProximo: document.getElementById("botaoProximo"),
+        botaoHoje: document.getElementById("botaoHoje"),
+        filtroAtividades: document.getElementById("filtroAtividades"),
+        filtroAutomaticas: document.getElementById("filtroAutomaticas"),
+        filtroSomenteUsuario: document.getElementById("filtroSomenteUsuario"),
+        filtroCommits: document.getElementById("filtroCommits"),
+        filtroMerges: document.getElementById("filtroMerges"),
+        filtroBusca: document.getElementById("filtroBusca"),
+        metaGeracao: document.getElementById("metaGeracao"),
+        rotuloSomenteUsuario: document.getElementById("rotuloSomenteUsuario")
+    };
+
+    const estado = {
+        ano: 0,
+        mes: 0,
+        diaSelecionado: null
+    };
+
+    function escaparHtml(texto) {
+        return String(texto === null || texto === undefined ? "" : texto)
+            .replace(/&/g, "&amp;")
+            .replace(/</g, "&lt;")
+            .replace(/>/g, "&gt;")
+            .replace(/"/g, "&quot;")
+            .replace(/'/g, "&#39;");
+    }
+
+    function resolverUrl(url, origem) {
+        if (/^https?:\/\//i.test(url)) {
+            return url;
+        }
+        if (url.charAt(0) === "/" && origem) {
+            return origem + url;
+        }
+        return null;
+    }
+
+    function renderizarTexto(texto, origem) {
+        const blocosCodigo = [];
+        let resultado = escaparHtml(texto).replace(/```[a-zA-Z]*\n?([\s\S]*?)```/g, function (trecho, codigo) {
+            blocosCodigo.push("<pre>" + codigo + "</pre>");
+            return "\u0000" + (blocosCodigo.length - 1) + "\u0000";
+        });
+
+        resultado = resultado
+            .replace(/!\[([^\]]*)\]\(([^)\s]+)\)/g, function (trecho, rotulo, url) {
+                const urlResolvida = resolverUrl(url, origem);
+                const textoLink = "[imagem: " + (rotulo || "anexo") + "]";
+                return urlResolvida ? `<a href="${urlResolvida}" target="_blank" rel="noopener">${textoLink}</a>` : textoLink;
+            })
+            .replace(/\[([^\]]+)\]\(([^)\s]+)\)/g, function (trecho, rotulo, url) {
+                const urlResolvida = resolverUrl(url, origem);
+                return urlResolvida ? `<a href="${urlResolvida}" target="_blank" rel="noopener">${rotulo}</a>` : rotulo;
+            })
+            .replace(/(^|[\s(])(https?:\/\/[^\s<)]+)/g, function (trecho, prefixo, url) {
+                return `${prefixo}<a href="${url}" target="_blank" rel="noopener">${url}</a>`;
+            })
+            .replace(/`([^`\n]+)`/g, "<code>$1</code>")
+            .replace(/\*\*([^*\n]+)\*\*/g, "<b>$1</b>")
+            .replace(/^#{1,6}\s*(.+)$/gm, "<b>$1</b>")
+            .replace(/\n/g, "<br>");
+
+        return resultado.replace(/\u0000(\d+)\u0000/g, function (trecho, indice) {
+            return blocosCodigo[Number(indice)];
+        });
+    }
+
+    function capitalizar(texto) {
+        return texto.charAt(0).toUpperCase() + texto.slice(1);
+    }
+
+    function formatarChaveDia(ano, mes, dia) {
+        return `${ano}-${String(mes + 1).padStart(2, "0")}-${String(dia).padStart(2, "0")}`;
+    }
+
+    function obterCard(idCard) {
+        return dados.cards[String(idCard)] || null;
+    }
+
+    function textoBuscaAtividade(atividade) {
+        const card = obterCard(atividade.idCard);
+        const partes = [atividade.descricao, atividade.nome, atividade.login, "#" + atividade.idCard];
+        if (card) {
+            partes.push(card.titulo, card.branch, card.cliente);
+        }
+        return partes.join(" ").toLowerCase();
+    }
+
+    function textoBuscaCommit(commit) {
+        const partes = [commit.hash, commit.mensagem];
+        commit.cards.forEach(function (idCard) {
+            const card = obterCard(idCard);
+            partes.push("#" + idCard);
+            if (card) {
+                partes.push(card.titulo);
+            }
+        });
+        return partes.join(" ").toLowerCase();
+    }
+
+    dados.atividades.forEach(function (atividade) {
+        atividade.textoBusca = textoBuscaAtividade(atividade);
+    });
+    dados.commits.forEach(function (commit) {
+        commit.textoBusca = textoBuscaCommit(commit);
+    });
+
+    function atividadeVisivel(atividade, termoBusca) {
+        if (!elementos.filtroAtividades.checked) {
+            return false;
+        }
+        if (atividade.automatico && !elementos.filtroAutomaticas.checked) {
+            return false;
+        }
+        if (elementos.filtroSomenteUsuario.checked && dados.usuario && atividade.login !== dados.usuario) {
+            return false;
+        }
+        return !termoBusca || atividade.textoBusca.indexOf(termoBusca) !== -1;
+    }
+
+    function commitVisivel(commit, termoBusca) {
+        const ehMerge = commit.tipo === "merge";
+        if (ehMerge && !elementos.filtroMerges.checked) {
+            return false;
+        }
+        if (!ehMerge && !elementos.filtroCommits.checked) {
+            return false;
+        }
+        return !termoBusca || commit.textoBusca.indexOf(termoBusca) !== -1;
+    }
+
+    function agruparPorDia() {
+        const termoBusca = elementos.filtroBusca.value.trim().toLowerCase();
+        const registrosPorDia = {};
+
+        function obterRegistroDia(chaveDia) {
+            if (!registrosPorDia[chaveDia]) {
+                registrosPorDia[chaveDia] = { atividades: [], commits: [] };
+            }
+            return registrosPorDia[chaveDia];
+        }
+
+        dados.atividades.forEach(function (atividade) {
+            if (atividadeVisivel(atividade, termoBusca)) {
+                obterRegistroDia(atividade.dia).atividades.push(atividade);
+            }
+        });
+        dados.commits.forEach(function (commit) {
+            if (commitVisivel(commit, termoBusca)) {
+                obterRegistroDia(commit.dia).commits.push(commit);
+            }
+        });
+
+        return registrosPorDia;
+    }
+
+    function contarPorTipo(commits) {
+        const contagem = { commit: 0, merge: 0, revert: 0 };
+        commits.forEach(function (commit) {
+            contagem[commit.tipo] = (contagem[commit.tipo] || 0) + 1;
+        });
+        return contagem;
+    }
+
+    function preencherSeletores() {
+        const anos = new Set([new Date().getFullYear()]);
+        dados.atividades.forEach(function (atividade) {
+            anos.add(Number(atividade.dia.slice(0, 4)));
+        });
+        dados.commits.forEach(function (commit) {
+            anos.add(Number(commit.dia.slice(0, 4)));
+        });
+
+        const anosOrdenados = Array.from(anos).sort(function (a, b) {
+            return a - b;
+        });
+        const anoInicial = anosOrdenados[0];
+        const anoFinal = anosOrdenados[anosOrdenados.length - 1];
+
+        elementos.seletorMes.innerHTML = nomesMeses.map(function (nome, indice) {
+            return `<option value="${indice}">${nome}</option>`;
+        }).join("");
+
+        const opcoesAno = [];
+        for (let ano = anoInicial; ano <= anoFinal; ano++) {
+            opcoesAno.push(`<option value="${ano}">${ano}</option>`);
+        }
+        elementos.seletorAno.innerHTML = opcoesAno.join("");
+    }
+
+    function garantirAnoNoSeletor(ano) {
+        const existe = Array.prototype.some.call(elementos.seletorAno.options, function (opcao) {
+            return Number(opcao.value) === ano;
+        });
+        if (existe) {
+            return;
+        }
+
+        const opcao = document.createElement("option");
+        opcao.value = String(ano);
+        opcao.textContent = String(ano);
+        const opcaoPosterior = Array.prototype.find.call(elementos.seletorAno.options, function (item) {
+            return Number(item.value) > ano;
+        });
+        elementos.seletorAno.insertBefore(opcao, opcaoPosterior || null);
+    }
+
+    function definirMes(ano, mes) {
+        const data = new Date(ano, mes, 1);
+        estado.ano = data.getFullYear();
+        estado.mes = data.getMonth();
+        estado.diaSelecionado = null;
+        garantirAnoNoSeletor(estado.ano);
+        elementos.seletorMes.value = String(estado.mes);
+        elementos.seletorAno.value = String(estado.ano);
+        renderizar();
+    }
+
+    function chaveHoje() {
+        const hoje = new Date();
+        return formatarChaveDia(hoje.getFullYear(), hoje.getMonth(), hoje.getDate());
+    }
+
+    function renderizarGrade(registrosPorDia) {
+        const primeiroDiaSemana = new Date(estado.ano, estado.mes, 1).getDay();
+        const totalDias = new Date(estado.ano, estado.mes + 1, 0).getDate();
+        const hoje = chaveHoje();
+        const totaisMes = [];
+
+        for (let dia = 1; dia <= totalDias; dia++) {
+            const registro = registrosPorDia[formatarChaveDia(estado.ano, estado.mes, dia)];
+            totaisMes.push(registro ? registro.atividades.length + registro.commits.length : 0);
+        }
+        const maiorTotal = Math.max.apply(null, totaisMes.concat([1]));
+
+        const html = nomesDiasSemana.map(function (nome) {
+            return `<div class="dia-semana">${nome}</div>`;
+        });
+
+        for (let vazio = 0; vazio < primeiroDiaSemana; vazio++) {
+            html.push('<div class="dia fora"></div>');
+        }
+
+        for (let dia = 1; dia <= totalDias; dia++) {
+            const chaveDia = formatarChaveDia(estado.ano, estado.mes, dia);
+            const registro = registrosPorDia[chaveDia] || { atividades: [], commits: [] };
+            const diaSemana = (primeiroDiaSemana + dia - 1) % 7;
+            const total = registro.atividades.length + registro.commits.length;
+            const contagem = contarPorTipo(registro.commits);
+            const classes = ["dia"];
+
+            if (diaSemana === 0 || diaSemana === 6) {
+                classes.push("fim-semana");
+            }
+            if (total > 0) {
+                classes.push("com-registro");
+            }
+            if (chaveDia === hoje) {
+                classes.push("hoje");
+            }
+            if (chaveDia === estado.diaSelecionado) {
+                classes.push("selecionado");
+            }
+
+            const chips = [];
+            if (registro.atividades.length) {
+                chips.push(`<span class="chip atividade">${registro.atividades.length} ativ.</span>`);
+            }
+            if (contagem.commit) {
+                chips.push(`<span class="chip commit">${contagem.commit} commit${contagem.commit > 1 ? "s" : ""}</span>`);
+            }
+            if (contagem.merge) {
+                chips.push(`<span class="chip merge">${contagem.merge} merge${contagem.merge > 1 ? "s" : ""}</span>`);
+            }
+            if (contagem.revert) {
+                chips.push(`<span class="chip revert">${contagem.revert} revert</span>`);
+            }
+
+            const opacidade = total > 0 ? (0.25 + 0.75 * total / maiorTotal).toFixed(2) : 0;
+            const indicador = total > 0 ? `<span class="intensidade" style="opacity:${opacidade}"></span>` : "";
+
+            html.push(
+                `<button type="button" class="${classes.join(" ")}" data-dia="${chaveDia}" title="${total} registro(s)">` +
+                `<span class="numero">${dia}</span>${indicador}${chips.join("")}</button>`
+            );
+        }
+
+        elementos.grade.innerHTML = html.join("");
+    }
+
+    function renderizarResumoMes(registrosPorDia) {
+        const prefixo = `${estado.ano}-${String(estado.mes + 1).padStart(2, "0")}-`;
+        let totalAtividades = 0;
+        let totalCommits = 0;
+        let totalMerges = 0;
+        let diasComRegistro = 0;
+        const cardsEnvolvidos = new Set();
+
+        Object.keys(registrosPorDia).forEach(function (chaveDia) {
+            if (chaveDia.indexOf(prefixo) !== 0) {
+                return;
+            }
+
+            const registro = registrosPorDia[chaveDia];
+            const contagem = contarPorTipo(registro.commits);
+            diasComRegistro++;
+            totalAtividades += registro.atividades.length;
+            totalCommits += contagem.commit + contagem.revert;
+            totalMerges += contagem.merge;
+            registro.atividades.forEach(function (atividade) {
+                cardsEnvolvidos.add(atividade.idCard);
+            });
+            registro.commits.forEach(function (commit) {
+                commit.cards.forEach(function (idCard) {
+                    cardsEnvolvidos.add(idCard);
+                });
+            });
+        });
+
+        const metricas = [
+            ["Dias com registro", diasComRegistro],
+            ["Atividades", totalAtividades],
+            ["Commits", totalCommits],
+            ["Merges", totalMerges],
+            ["Cards envolvidos", cardsEnvolvidos.size]
+        ];
+
+        elementos.resumoMes.innerHTML = metricas.map(function (metrica) {
+            return `<div class="metrica"><div class="valor">${metrica[1]}</div><div class="rotulo">${metrica[0]}</div></div>`;
+        }).join("");
+    }
+
+    function renderizarCabecalhoCard(idCard) {
+        const card = obterCard(idCard);
+        if (!card) {
+            return `<div class="cabecalho-card"><span class="titulo-card">Card #${escaparHtml(idCard)}</span></div>`;
+        }
+
+        const titulo = `#${card.id} - ${escaparHtml(card.titulo)}`;
+        const linkTitulo = card.url ? `<a href="${escaparHtml(card.url)}" target="_blank" rel="noopener">${titulo}</a>` : titulo;
+        const tags = [];
+
+        if (card.lista) {
+            tags.push(`<span class="chip neutro">${escaparHtml(card.lista)}</span>`);
+        }
+        if (card.tipo) {
+            tags.push(`<span class="chip neutro">${escaparHtml(card.tipo)}</span>`);
+        }
+        if (card.prioridade) {
+            tags.push(`<span class="chip neutro">${escaparHtml(card.prioridade)}</span>`);
+        }
+        if (card.branch) {
+            tags.push(`<span class="chip commit">${escaparHtml(card.branch)}</span>`);
+        }
+        if (card.cliente) {
+            tags.push(`<span class="chip neutro" title="Cliente">${escaparHtml(card.cliente)}</span>`);
+        }
+        card.tickets.forEach(function (ticket) {
+            const rotulo = `ticket ${escaparHtml(ticket.numero)}`;
+            tags.push(ticket.url
+                ? `<a class="chip atividade" href="${escaparHtml(ticket.url)}" target="_blank" rel="noopener">${rotulo}</a>`
+                : `<span class="chip atividade">${rotulo}</span>`);
+        });
+
+        return `<div class="cabecalho-card"><span class="titulo-card">${linkTitulo}</span><div class="tags">${tags.join("")}</div></div>`;
+    }
+
+    function renderizarAtividades(atividades) {
+        const gruposPorCard = new Map();
+        atividades.forEach(function (atividade) {
+            if (!gruposPorCard.has(atividade.idCard)) {
+                gruposPorCard.set(atividade.idCard, []);
+            }
+            gruposPorCard.get(atividade.idCard).push(atividade);
+        });
+
+        const html = [];
+        gruposPorCard.forEach(function (itens, idCard) {
+            const card = obterCard(idCard);
+            const origem = card ? card.origem : "";
+            itens.sort(function (a, b) {
+                return a.hora.localeCompare(b.hora);
+            });
+
+            const linhas = itens.map(function (atividade) {
+                const classes = ["item"];
+                if (atividade.automatico) {
+                    classes.push("automatico");
+                }
+                if (dados.usuario && atividade.login === dados.usuario) {
+                    classes.push("do-usuario");
+                }
+                const autor = atividade.nome || atividade.login || "Sistema";
+                const marcador = atividade.automatico ? " · automática" : "";
+                return `<div class="${classes.join(" ")}"><div class="hora">${atividade.hora}</div>` +
+                    `<div><div class="autor">${escaparHtml(autor)}${marcador}</div>` +
+                    `<div class="texto">${renderizarTexto(atividade.descricao, origem)}</div></div></div>`;
+            });
+
+            html.push(`<div class="grupo-card">${renderizarCabecalhoCard(idCard)}${linhas.join("")}</div>`);
+        });
+
+        return html.join("");
+    }
+
+    function renderizarCommits(commits) {
+        const linhas = commits.slice().sort(function (a, b) {
+            return a.hora.localeCompare(b.hora);
+        }).map(function (commit) {
+            const vinculos = commit.cards.map(function (idCard) {
+                const card = obterCard(idCard);
+                const rotulo = card ? `#${card.id} ${escaparHtml(card.titulo)}` : `#${idCard}`;
+                return card && card.url
+                    ? `<a class="chip atividade" href="${escaparHtml(card.url)}" target="_blank" rel="noopener" title="${rotulo}">${rotulo}</a>`
+                    : `<span class="chip atividade">${rotulo}</span>`;
+            }).join(" ");
+
+            return `<div class="item"><div class="hora">${commit.hora}</div><div>` +
+                `<div class="autor"><span class="chip ${commit.tipo}">${commit.tipo}</span> <span class="hash">${escaparHtml(commit.hash)}</span></div>` +
+                `<div class="texto">${escaparHtml(commit.mensagem)}</div>` +
+                (vinculos ? `<div style="margin-top:4px">${vinculos}</div>` : "") +
+                `</div></div>`;
+        });
+
+        return `<div class="lista-commits">${linhas.join("")}</div>`;
+    }
+
+    function renderizarDetalhe(registrosPorDia) {
+        if (!estado.diaSelecionado) {
+            elementos.detalhe.innerHTML = '<div class="vazio">Selecione um dia no calendário.</div>';
+            return;
+        }
+
+        const partesData = estado.diaSelecionado.split("-").map(Number);
+        const data = new Date(partesData[0], partesData[1] - 1, partesData[2]);
+        const tituloData = data.toLocaleDateString("pt-BR", { weekday: "long", day: "numeric", month: "long", year: "numeric" });
+        const registro = registrosPorDia[estado.diaSelecionado] || { atividades: [], commits: [] };
+        const html = [`<h2>${capitalizar(tituloData)}</h2>`];
+
+        if (!registro.atividades.length && !registro.commits.length) {
+            html.push('<div class="vazio">Nenhum registro neste dia com os filtros atuais.</div>');
+            elementos.detalhe.innerHTML = html.join("");
+            return;
+        }
+
+        const resumo = [];
+        if (registro.atividades.length) {
+            resumo.push(`<span class="chip atividade">${registro.atividades.length} atividade(s)</span>`);
+        }
+        if (registro.commits.length) {
+            resumo.push(`<span class="chip commit">${registro.commits.length} commit(s)/merge(s)</span>`);
+        }
+        html.push(`<div>${resumo.join(" ")}</div>`);
+
+        if (registro.atividades.length) {
+            html.push("<h3>Atividades nos cards</h3>");
+            html.push(renderizarAtividades(registro.atividades));
+        }
+        if (registro.commits.length) {
+            html.push("<h3>Commits e merges</h3>");
+            html.push(renderizarCommits(registro.commits));
+        }
+
+        elementos.detalhe.innerHTML = html.join("");
+    }
+
+    function renderizar() {
+        const registrosPorDia = agruparPorDia();
+        elementos.tituloMes.textContent = `${capitalizar(nomesMeses[estado.mes])} de ${estado.ano}`;
+
+        if (!estado.diaSelecionado) {
+            const prefixo = `${estado.ano}-${String(estado.mes + 1).padStart(2, "0")}-`;
+            const diasDoMes = Object.keys(registrosPorDia).filter(function (chaveDia) {
+                return chaveDia.indexOf(prefixo) === 0;
+            }).sort();
+            const hoje = chaveHoje();
+            estado.diaSelecionado = hoje.indexOf(prefixo) === 0 ? hoje : (diasDoMes.length ? diasDoMes[diasDoMes.length - 1] : null);
+        }
+
+        renderizarGrade(registrosPorDia);
+        renderizarResumoMes(registrosPorDia);
+        renderizarDetalhe(registrosPorDia);
+    }
+
+    function mesMaisRecenteComRegistro() {
+        const dias = dados.atividades.map(function (atividade) {
+            return atividade.dia;
+        }).concat(dados.commits.map(function (commit) {
+            return commit.dia;
+        })).sort();
+
+        if (!dias.length) {
+            const hoje = new Date();
+            return [hoje.getFullYear(), hoje.getMonth()];
+        }
+
+        const ultimo = dias[dias.length - 1].split("-").map(Number);
+        return [ultimo[0], ultimo[1] - 1];
+    }
+
+    elementos.grade.addEventListener("click", function (evento) {
+        const celula = evento.target.closest("[data-dia]");
+        if (!celula) {
+            return;
+        }
+        estado.diaSelecionado = celula.getAttribute("data-dia");
+        renderizar();
+    });
+
+    elementos.seletorMes.addEventListener("change", function () {
+        definirMes(estado.ano, Number(elementos.seletorMes.value));
+    });
+    elementos.seletorAno.addEventListener("change", function () {
+        definirMes(Number(elementos.seletorAno.value), estado.mes);
+    });
+    elementos.botaoAnterior.addEventListener("click", function () {
+        definirMes(estado.ano, estado.mes - 1);
+    });
+    elementos.botaoProximo.addEventListener("click", function () {
+        definirMes(estado.ano, estado.mes + 1);
+    });
+    elementos.botaoHoje.addEventListener("click", function () {
+        const hoje = new Date();
+        definirMes(hoje.getFullYear(), hoje.getMonth());
+    });
+
+    [
+        elementos.filtroAtividades,
+        elementos.filtroAutomaticas,
+        elementos.filtroSomenteUsuario,
+        elementos.filtroCommits,
+        elementos.filtroMerges
+    ].forEach(function (filtro) {
+        filtro.addEventListener("change", renderizar);
+    });
+    elementos.filtroBusca.addEventListener("input", renderizar);
+
+    document.addEventListener("keydown", function (evento) {
+        const alvo = evento.target.tagName;
+        if (alvo === "INPUT" || alvo === "SELECT" || alvo === "TEXTAREA") {
+            return;
+        }
+        if (evento.key === "ArrowLeft") {
+            definirMes(estado.ano, estado.mes - 1);
+        }
+        if (evento.key === "ArrowRight") {
+            definirMes(estado.ano, estado.mes + 1);
+        }
+    });
+
+    if (dados.usuario) {
+        elementos.rotuloSomenteUsuario.textContent = `Somente ${dados.usuario}`;
+    } else {
+        elementos.filtroSomenteUsuario.disabled = true;
+    }
+
+    elementos.metaGeracao.textContent =
+        `Gerado em ${dados.geradoEm} · ${Object.keys(dados.cards).length} card(s) · ` +
+        `${dados.atividades.length} atividade(s) · ${dados.commits.length} commit(s)/merge(s)`;
+
+    preencherSeletores();
+    const mesInicial = mesMaisRecenteComRegistro();
+    definirMes(mesInicial[0], mesInicial[1]);
+})();
+</script>
+</body>
+</html>
