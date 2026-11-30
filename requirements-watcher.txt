@@ -1,0 +1,6 @@
+# Dependências do pack /watcher no interpretador do CLI.
+#
+# Só o observador de clipboard precisa de pyperclip; o observador de pasta usa
+# apenas a stdlib (polling com os.walk). O pack não usa PyYAML nem sqlglot.
+# Instale com: pip install -r requirements-watcher.txt
+pyperclip>=1.8

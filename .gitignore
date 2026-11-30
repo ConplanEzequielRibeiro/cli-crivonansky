@@ -27,6 +27,9 @@ commands/complements/harness/workspace/
 commands/complements/rag/vendor/
 commands/complements/rag/workspace/
 
+# Watcher: logs, pids, stop files e estado dos observadores
+commands/complements/watcher/workspace/
+
 # Exportacoes da TUI (Ctrl+S)
 crivonansky-output-*.txt
 
