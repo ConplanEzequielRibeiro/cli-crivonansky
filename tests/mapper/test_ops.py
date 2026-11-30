@@ -166,6 +166,8 @@ def test_config_info_includes_profile_and_skeleton(tmp_path, monkeypatch):
     )
 
     monkeypatch.setattr(ops, "PLUGIN_ROOT", plugin)
+    # Hermetico: ignora o crivonansky.json/overlay reais da instalacao.
+    monkeypatch.setenv("CRIVONANSKY_CONFIG", str(tmp_path / "crivonansky.json"))
 
     info = ops.config_info()
 
@@ -181,3 +183,31 @@ def test_config_info_includes_profile_and_skeleton(tmp_path, monkeypatch):
 def test_fixture_lifecycle_is_not_in_ops():
     assert not hasattr(ops, "start")
     assert not hasattr(ops, "stop")
+
+
+def test_config_info_applies_the_local_overlay(tmp_path, monkeypatch):
+    import json
+
+    base = tmp_path / "crivonansky.json"
+    base.write_text(json.dumps({"version": 1}), encoding="utf-8")
+    (tmp_path / "crivonansky.local.json").write_text(
+        json.dumps(
+            {
+                "mapper": {
+                    "workspace": (tmp_path / "ws").as_posix(),
+                    "legacy": {"stack": "php-mysql", "encoding": "latin-1"},
+                    "tools": {"python": "python"},
+                }
+            }
+        ),
+        encoding="utf-8",
+    )
+    monkeypatch.setenv("CRIVONANSKY_CONFIG", str(base))
+    monkeypatch.delenv("MAPPER_CONFIG", raising=False)
+    monkeypatch.delenv("HARNESS_CONFIG", raising=False)
+
+    info = ops.config_info()
+
+    assert info["config"] == str(base)
+    assert info["encoding"] == "latin-1"
+    assert info["python"] == "python"

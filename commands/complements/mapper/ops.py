@@ -98,7 +98,14 @@ def _add_tools_info(info: dict, config_path_arg: str | None = None) -> None:
     info["config"] = path
 
     try:
-        config = load_config(path)
+        # O crivonansky.json precisa do overlay local (crivonansky.local.json): com ele
+        # como origem, load_config(None) aplica o merge; com o caminho explicito nao.
+        from core.packs.config import config_path as root_config_path
+
+        is_root = not config_path_arg and os.path.abspath(path) == os.path.abspath(
+            str(root_config_path())
+        )
+        config = load_config(None if is_root else path)
     except Exception as exc:  # noqa: BLE001
         info["tools"] = f"(falha ao ler {path}: {exc})"
         return
